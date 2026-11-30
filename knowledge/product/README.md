@@ -63,6 +63,7 @@ Per-feature документ — `knowledge/product/features/<slug>.md`, фор�
 | 22 | [Тональность и темп в таблице песен (Ton / BPM)](features/tonality-bpm-songs-table.md) | `tonality-bpm-songs-table` |
 | 22 | [Автоматизация allow-list админ-машины (самовосстановление доступа к прод-каналу)](features/admin-ip-allowlist.md) | `admin-ip-allowlist` |
 | 23 | [Публичный API: счётчик песен по фильтрам (KARAOKE-390)](features/songs-count-api.md) | `songs-count-api` |
+| 24 | [Фильтры каталога не меняют имена при поиске (KARAOKE-445)](features/catalog-name-filters.md) | `catalog-name-filters` |
 ## Связанные документы
 
 - [`knowledge/README.md`](../README.md) — главная SSoT-карта, таблица двух профилей.

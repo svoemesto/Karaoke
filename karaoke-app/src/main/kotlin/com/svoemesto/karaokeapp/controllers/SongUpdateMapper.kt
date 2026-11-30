@@ -243,21 +243,24 @@ object SongUpdateMapper {
                 fileNameRenameError =
                     "Имя файла после удаления недопустимых символов оказалось пустым — введите другое значение."
             } else if (sanitized != song.fileName) {
-                val collision =
+                // Коллизия ищется по ОБОИМ написаниям — санитизированному и сырому:
+                // в каталоге легаси-строки хранят файл сырым (`Чиж & Co`), современные —
+                // санитизированным (`Чиж _ Co`) (спека 794, FR-007). Суффикс `(N)` при
+                // переименовании не участвует.
+                val existing =
                     Song
-                        .loadListFromDb(
-                            args =
-                                mapOf(
-                                    Pair("file_name", sanitized),
-                                    Pair("root_folder", effectiveRootFolder),
-                                ),
+                        .findExistingByFileNameSpellings(
+                            fileNameSpellings = listOf(sanitized, requestedFileName),
+                            rootFolder = effectiveRootFolder,
                             database = database,
                             storageService = storageService,
                             storageApiClient = storageApiClient,
-                            withoutMarkersAndText = true,
-                        ).any { it.id != song.id }
-                if (collision) {
-                    fileNameRenameError = "Песня с именем файла «$sanitized» уже существует в этой папке."
+                        ).filter { it.id != song.id }
+                if (existing.isNotEmpty()) {
+                    // FR-009: называем ФАКТИЧЕСКИ сохранённое имя существующей песни —
+                    // оно может отличаться от запрошенного (например, легаси-написание).
+                    fileNameRenameError =
+                        "Песня с именем файла «${existing.first().fileName}» уже существует в этой папке."
                 } else if (KaraokeProcess.hasActiveProcess(songId = song.id, database = database)) {
                     fileNameRenameError = "Над песней сейчас выполняется фоновая обработка — дождитесь её завершения и повторите переименование."
                 } else {

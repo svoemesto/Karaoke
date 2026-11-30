@@ -9044,11 +9044,20 @@ class Song(
                 if (syncIds.isNotEmpty()) addIn("$table.id", syncIds) else where.raw("$table.id < 0")
             }
 
-            if (args.containsKey("file_name")) where.add("LOWER(file_name) = ?", args["file_name"]?.rightFileName()?.lowercase())
-            if (args.containsKey("root_folder")) where.add("LOWER(root_folder) = ?", args["root_folder"]?.rightFileName()?.lowercase())
-            if (args.containsKey("song_name")) where.add("LOWER(song_name) LIKE ?", "%${args["song_name"]?.rightFileName()?.lowercase()}%")
-            if (args.containsKey("song_author")) where.add("LOWER(song_author) LIKE ?", "%${args["song_author"]?.rightFileName()?.lowercase()}%")
-            if (args.containsKey("author")) where.add("LOWER(song_author) = ?", args["author"]?.rightFileName()?.lowercase())
+            // ВАЖНО (KARAOKE-436, спека 794, D1): значения, которые сравниваются с
+            // ИМЕНЕМ в каталоге, идут БЕЗ преобразования путей (SanitizePath), которое
+            // заменяет `&` на `_`, `:` на `-`, `'` на обратную кавычку и т.д. Оно нужно
+            // путям и именам файлов, но не именам каталога: в базе они хранятся сырыми
+            // (`Чиж & Co`), и преобразованное значение не совпадает ни с одной записью,
+            // а в `LIKE` символ `_` работает как wildcard «любой один символ» и даёт
+            // ложные совпадения. Правило и инвариант домена:
+            // knowledge/domains/catalog/domain.md (инвариант № 6),
+            // knowledge/domains/catalog/components/song-entity.md.
+            if (args.containsKey("file_name")) where.add("LOWER(file_name) = ?", args["file_name"]?.lowercase())
+            if (args.containsKey("root_folder")) where.add("LOWER(root_folder) = ?", args["root_folder"]?.lowercase())
+            if (args.containsKey("song_name")) where.add("LOWER(song_name) LIKE ?", "%${args["song_name"]?.lowercase()}%")
+            if (args.containsKey("song_author")) where.add("LOWER(song_author) LIKE ?", "%${args["song_author"]?.lowercase()}%")
+            if (args.containsKey("author")) where.add("LOWER(song_author) = ?", args["author"]?.lowercase())
             if (args.containsKey("author_in")) {
                 // Поиск песен по набору реальных имён авторов — используется, когда пользователь ищет
                 // по алиасу (солист/участник группы); набор имён приходит уже резолвленным через
@@ -9057,14 +9066,14 @@ class Song(
                 if (names.isNotEmpty()) {
                     where.add(
                         "LOWER(song_author) IN (${names.joinToString(", ") { "?" }})",
-                        *names.map { it.rightFileName().lowercase() }.toTypedArray(),
+                        *names.map { it.lowercase() }.toTypedArray(),
                     )
                 } else {
                     where.raw("1=0")
                 }
             }
-            if (args.containsKey("song_album")) where.add("LOWER(song_album) LIKE ?", "%${args["song_album"]?.rightFileName()?.lowercase()}%")
-            if (args.containsKey("album")) where.add("LOWER(song_album) = ?", args["album"]?.rightFileName()?.lowercase())
+            if (args.containsKey("song_album")) where.add("LOWER(song_album) LIKE ?", "%${args["song_album"]?.lowercase()}%")
+            if (args.containsKey("album")) where.add("LOWER(song_album) = ?", args["album"]?.lowercase())
             // Pass 359 (spec 356): фильтр по FK album_id (tbl_songs.album_id). Используется
             // при переходе на /zakroma/{id}?albumId=N чтобы не гонять ВСЕ песни автора,
             // а только песни нужного альбома. Для legacy `song_album`-виртуальных альбомов
@@ -9756,6 +9765,61 @@ class Song(
         }
 
         /**
+         * Найти уже заведённые песни с тем же файлом в той же папке.
+         *
+         * Один и тот же физический файл может лежать в каталоге под **тремя** написаниями
+         * `tbl_songs.file_name`, и проверка коллизии обязана охватить все три
+         * (specs/794-fix-catalog-name-filters, FR-006/FR-007):
+         *
+         * 1. **санитизированное** — современный импорт, коллизии в папке не было
+         *    ([String.sanitizeSongFileName]);
+         * 2. **санитизированное + `" (N)"`** — современный импорт с коллизией внутри одного
+         *    прогона: суффикс добавляется к уже санитизированному имени ([createFromPath]);
+         * 3. **сырое** — легаси-импорт до появления санитайзера (`Чиж & Co`).
+         *
+         * Вариант «сырое + `" (N)"`» в базе не встречается (легаси-импорт суффикс не
+         * добавлял) и в набор поиска **не входит** — набор без нужды не расширяется.
+         *
+         * Инварианты:
+         * - `root_folder` сравнивается **сырым** значением: в базе он всегда сырой;
+         * - значения уходят в SQL параметрами `?` через [loadListFromDb] и [getWhereList],
+         *   а не конкатенацией — иначе `&` в имени дал бы подстановку/wildcard `_`;
+         * - пустой набор написаний или пустая папка → пустой список (не ошибка);
+         * - одинаковые написания схлопываются — один `SELECT` на уникальное написание;
+         * - результат дедуплицируется по [Song.id].
+         *
+         * Побочных эффектов нет: функция только читает (`SELECT`), ничего не пишет.
+         *
+         * @param fileNameSpellings написания имени файла (санитизированное, с суффиксом
+         *   `" (N)"`, сырое); пустые отбрасываются, одинаковые — схлопываются.
+         * @param rootFolder сырое значение папки на диске.
+         * @return найденные песни (пустой список — дубля нет).
+         * @see knowledge/domains/catalog/components/song-entity.md
+         * @see knowledge/domains/catalog/domain.md
+         */
+        fun findExistingByFileNameSpellings(
+            fileNameSpellings: List<String>,
+            rootFolder: String,
+            database: KaraokeConnection,
+            storageService: KaraokeStorageService,
+            storageApiClient: StorageApiClient,
+        ): List<Song> {
+            if (rootFolder.isEmpty()) return emptyList()
+            val spellings = fileNameSpellings.filter { it.isNotEmpty() }.distinct()
+            if (spellings.isEmpty()) return emptyList()
+            return spellings
+                .flatMap { spelling ->
+                    loadListFromDb(
+                        args = mapOf("file_name" to spelling, "root_folder" to rootFolder),
+                        database = database,
+                        storageService = storageService,
+                        storageApiClient = storageApiClient,
+                        withoutMarkersAndText = true,
+                    )
+                }.distinctBy { it.id }
+        }
+
+        /**
          * Импортирует flac/mp3/m4a-файлы из [startFolder] (рекурсивно, включая подпапки) как новые
          * песни, распознавая автора/альбом/год/номер/название из пути по имени файла и родительской
          * папки-альбома. Для каждой добавленной песни сразу ставит в очередь KEY_BPM_FROM_FILE
@@ -9822,18 +9886,19 @@ class Song(
                         }
                         usedInThisFolder.add(fileName)
 
-                        if (loadListFromDb(
-                                args =
-                                    mapOf(
-                                        Pair("file_name", fileName),
-                                        Pair("root_folder", rootFolder),
-                                    ),
+                        // Проверка «файл уже заведён» — по ТРЁМ написаниям: санитизированное
+                        // (с суффиксом `(N)`, если он применён этим прогоном), санитизированное
+                        // базовое и сырое (легаси-импорт). Набор «сырое + (N)» в базе не
+                        // встречается, поэтому в поиск не входит (спека 794, FR-006).
+                        val existingSongs =
+                            findExistingByFileNameSpellings(
+                                fileNameSpellings = listOf(fileName, sanitizedBaseFileName, rawFileName),
+                                rootFolder = rootFolder,
                                 database = database,
                                 storageService = storageService,
                                 storageApiClient = storageApiClient,
-                                withoutMarkersAndText = true,
-                            ).isEmpty()
-                        ) {
+                            )
+                        if (existingSongs.isEmpty()) {
                             // если файл не флак - преобразуем во флак (под уже санитайзированным
                             // именем) и удаляем исходник
                             if (fileExtension != "flac") {
@@ -9987,6 +10052,22 @@ class Song(
                                         "karaokeFileType" to "MP3_VOCAL",
                                         "storageFileName" to "${song.storageFileName}.vocals.mp3",
                                         "bucketName" to song.storageBucketName,
+                                    ),
+                            )
+                        } else {
+                            // Файл уже заведён под одним из написаний: вторую запись в каталоге
+                            // НЕ создаём (FR-008). `skippedFilesCount` считает его пропущенным —
+                            // формат ответа импорта прежний (FR-011).
+                            AppLog.warn(
+                                category = CATEGORY,
+                                code = "SONG-IMPORT-002",
+                                event = "song.import.duplicate_skipped",
+                                fields =
+                                    mapOf(
+                                        "fileName" to fileName,
+                                        "rootFolder" to rootFolder,
+                                        "existingSongId" to existingSongs.firstOrNull()?.id,
+                                        "existingFileName" to existingSongs.firstOrNull()?.fileName,
                                     ),
                             )
                         }

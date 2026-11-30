@@ -320,6 +320,10 @@ sidecar-состояние → субтитры → гигиена.
 
 - → [song-lifecycle](song-lifecycle.md) — жизненный цикл `IdStatus`.
 - → [domain](../domain.md) — AR `Song` хранит `IdStatus`, `SongType`, `tags`.
+- → [domain, инвариант № 6](../domain.md) — значение фильтра каталога сравнивается
+  с именем **как есть**; преобразование путей (`SanitizePath`) к именам каталога не
+  применяется. Контракт веток `getWhereList` и проверка коллизии имени файла —
+  [song-entity](song-entity.md) (KARAOKE-436, спека 794).
 - → [rendering](../../rendering/domain.md) — `IdStatus=6` означает, что
   рендер завершён.
 - → [processing](../../processing/domain.md) — `IdStatus=3` означает, что

@@ -258,17 +258,17 @@ fallback до миграции (FR-007, FR-008, SC-005, SC-006, решения 4
       `.ssot-map.yml`-impact); `knowledge/domains/integration/components/external-api-clients.md`
       (каталог клиентов: LmStudioService → LlmChatService, фасад); прогнать
       `tools/check-ssot-impact.py` и `tools/check-knowledge-structure.sh`
-- [ ] T026 [P] Обязательная проверка Tier-2 (AGENTS.md Pass 239+245), от корня репозитория:
+- [X] T026 [P] Обязательная проверка Tier-2 (AGENTS.md Pass 239+245), от корня репозитория:
       `export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.gradle}"`;
       `./gradlew :karaoke-app:compileKotlin :karaoke-web:compileKotlin --parallel`;
       `./gradlew :karaoke-web:ktlintCheck`; `cd webvue3 && npm run lint && npm run build && cd ..`;
       `cd llm-facade && npm test && cd ..`; секреты:
       `git ls-files | grep -iE '\.env$|do\.env$|\.key$|\.pem$|\.p12$|\.pfx$'` → пусто
-- [ ] T027 Финальные коммиты ветки `796-llm-provider-config` (НИКОГДА master): по логическим
+- [X] T027 Финальные коммиты ветки `796-llm-provider-config` (НИКОГДА master): по логическим
       группам, сообщения на русском, стиль `area: краткое описание`; перед каждым —
       `git status` + `git diff --stat` + секрет-проверка; НЕ пушить PR и НЕ мержить (merge —
       только `tools/merge-pr.sh` после зелёного CI и по решению лида/владельца)
-- [ ] T028 quickstart.md — прогон сценариев 1–3 (unit-тесты, локальный фасад на хосте,
+- [X] T028 quickstart.md — прогон сценариев 1–3 (unit-тесты, локальный фасад на хосте,
       прокси-вызов) без контейнер-перезапусков; сценарии 4–6 (живая приёмка: админка, парсинг
       через 6 провайдеров, ручной fallback, установка юнита) — зафиксировать как шаги приёмки
       владельца с фактами лида (порт 8096 свободен; bridge 172.18.0.1 существует;

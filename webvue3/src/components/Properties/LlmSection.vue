@@ -15,6 +15,13 @@
       v-text="isLoading ? 'Обновление…' : 'Обновить список'"
     />
 
+    <!-- US3 AC1: при недоступном фасаде выбор из списка недоступен — понятное
+         сообщение; ручной ввод — в блоке ниже (решение 463 Q3а). -->
+    <div v-if="!facadeAvailable && !isLoading" class="llm-fallback-note">
+      Выбор из списка недоступен: {{ facadeError }} — введите провайдера вручную в блоке «Ручной
+      fallback» ниже
+    </div>
+
     <!-- Выбор пресета DSH (решение 463 Q5: два уровня) -->
     <div v-if="facadeAvailable && providers.length > 0" class="llm-preset">
       <div class="llm-field">
@@ -142,9 +149,12 @@ export default {
     providerModels() {
       return this.selectedProvider ? this.selectedProvider.models || [] : []
     },
-    // SC-006: пресет не выбран, но lmStudio* настроен — работает fallback.
+    // SC-006: индикатор fallback показывается ТОЛЬКО когда пресет НЕ выбран
+    // (провайдер/модель пустые) и lmStudio* настроен. При выбранном пресете и
+    // упавшем фасаде — FR-009: ошибка без переключения на lmStudio*, индикатор
+    // не должен выгляать как «активный fallback».
     fallbackActive() {
-      return this.fallbackConfigured
+      return !this.selectedProviderKey && !this.selectedModelId && this.fallbackConfigured
     },
   },
   mounted() {
@@ -331,6 +341,11 @@ export default {
 
 .llm-fallback-active {
   color: #1a7f37;
+  margin: 8px 0;
+}
+
+.llm-fallback-note {
+  color: #b45309;
   margin: 8px 0;
 }
 

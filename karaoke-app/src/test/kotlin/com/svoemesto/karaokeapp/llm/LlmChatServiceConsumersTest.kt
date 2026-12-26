@@ -6,6 +6,7 @@ import com.svoemesto.karaokeapp.services.LlmHttpRequest
 import com.svoemesto.karaokeapp.services.LlmTransport
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -51,7 +52,7 @@ internal class LlmChatServiceConsumersTest {
 
     /** Фейковый транспорт: записывает вызовы, возвращает заданный ответ (без сети). */
     private class FakeTransport(
-        val response: String,
+        val response: String?,
     ) : LlmTransport {
         val calls = mutableListOf<LlmHttpRequest>()
 
@@ -76,7 +77,6 @@ internal class LlmChatServiceConsumersTest {
         setPreset(provider = "nafanya", model = "Qwen3.8-27B")
         val transport = FakeTransport("""{"choices":[{"message":{"content":"ok"}}]}""")
         LlmChatService.transportOverride = transport
-
         // Потребитель 1 — парсинг текста песни (ScraperAgent.extractLyrics).
         ScraperAgent().extractLyrics(pageContent = "текст страницы с песней", artist = "артист", songTitle = "песня")
         // Потребители 2/3 — коррекция (TextCorrectorAgent; тот же путь, что SongEditorController:1179).
@@ -120,5 +120,31 @@ internal class LlmChatServiceConsumersTest {
         assertTrue(perConsumerKeys.isEmpty(), "per-consumer LLM-настройки не существуют: $perConsumerKeys")
         val scraperKeys = karaokePropertiesMap.keys.filter { it.contains("scraper") && it.contains("llm") }
         assertTrue(scraperKeys.isEmpty(), "per-consumer настроек ScraperAgent нет: $scraperKeys")
+    }
+
+    /**
+     * T021 (US3, FR-009 / решение analyze I1): manual-путь применяется ТОЛЬКО при пустых
+     * llmProvider/llmModel. При НАСТРОЕННОМ пресете и упавшем фасаде — ошибка пайплайна
+     * с диагностикой, БЕЗ переключения на lmStudio* (ручной fallback — сценарий
+     * НЕОТСТРОЕННОГО пресета, не скрытое переключение).
+     */
+    @Test
+    fun `пресет выбран и фасад упал - ошибка потребителя БЕЗ переключения на lmStudio (FR-009)`() {
+        setPreset(provider = "nafanya", model = "Qwen3.8-27B")
+        // lmStudio*-fallback настроен — но он НЕ должен использоваться при выбранном пресете.
+        karaokePropertiesMap["lmStudioUrl"] = "http://192.168.1.50:1234/v1/chat/completions"
+        val transport = FakeTransport(null) // фасад «упал»
+        LlmChatService.transportOverride = transport
+
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                ScraperAgent().extractLyrics("текст страницы", "артист", "песня")
+            }
+        assertTrue(error.message!!.contains("LLM недоступна"), "ошибка пайплайна с диагностикой")
+        assertEquals(1, transport.calls.size, "без авто-ретрая: ровно один вызов фасада")
+        assertTrue(
+            transport.calls.none { it.url.contains("192.168.1.50") },
+            "без скрытого переключения на lmStudio*",
+        )
     }
 }

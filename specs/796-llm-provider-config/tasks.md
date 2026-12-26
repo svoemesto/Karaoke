@@ -209,17 +209,17 @@ fallback до миграции (FR-007, FR-008, SC-005, SC-006, решения 4
 
 ### Implementation
 
-- [ ] T020 [P] [US3] UI ручной fallback в `webvue3/src/components/Properties/LlmSection.vue`:
+- [X] T020 [P] [US3] UI ручной fallback в `webvue3/src/components/Properties/LlmSection.vue`:
       при `facade.available=false` — поля «URL провайдера» (`lmStudioUrl`), «Модель»
       (`lmStudioModel`), «Ключ» (`lmStudioApiKey`) + понятное сообщение «выбор из списка
       недоступен» (US3 AC1); редактирование через тот же `/api/properties/setproperty`;
       блок виден и при доступном фасаде (как отдельная секция ручных настроек)
-- [ ] T021 [US3] Резолв-семантика fallback в `LlmChatService` (T012 уже покрывает цепочку):
+- [X] T021 [US3] Резолв-семантика fallback в `LlmChatService` (T012 уже покрывает цепочку):
       пресет пуст + lmStudioUrl задан → прямой вызов; пресет задан + фасад упал → ошибка с
       диагностикой, БЕЗ переключения на lmStudio* (FR-009 — ручной fallback это сценарий
       неотстроенного пресета, не скрытое переключение); ничего не задано → «LLM не настроен»;
       Unit-тесты — T004 сценарии (2)/(3)/(4)
-- [ ] T022 [US3] Обратная совместимость (SC-006): установка «до фичи» (только lmStudio*) —
+- [X] T022 [US3] Обратная совместимость (SC-006): установка «до фичи» (только lmStudio*) —
       парсинг работает без действий оператора; проверка: unit-тест T004(2) + ручная приёмка
       владельцем (quickstart сценарий 5.5); lmStudio*-свойства НЕ удалены, в description —
       пометка fallback (T006)

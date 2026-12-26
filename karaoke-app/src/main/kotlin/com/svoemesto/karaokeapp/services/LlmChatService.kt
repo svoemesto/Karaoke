@@ -106,11 +106,17 @@ internal fun interface LlmTransport {
 object LlmChatService {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * Seam для офлайн-тестов (T004/T018 tasks.md): если задан, [chat] использует
+     * фейковый транспорт вместо [OkHttpLlmTransport]. В production — null.
+     */
+    internal var transportOverride: LlmTransport? = null
+
     /** Публичный API потребителей — сохранён как у прежнего LmStudioService (null = отказ). */
     fun chat(
         systemPrompt: String,
         userText: String,
-    ): String? = chat(systemPrompt, userText, OkHttpLlmTransport)
+    ): String? = chat(systemPrompt, userText, transportOverride ?: OkHttpLlmTransport)
 
     /** Overload с инъекцией транспорта — офлайн-тесты (T004 tasks.md), без сети. */
     internal fun chat(

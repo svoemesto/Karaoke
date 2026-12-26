@@ -181,7 +181,7 @@ SongEditorController) меняют провайдера/модель однов�
 
 ### Tests
 
-- [ ] T018 [P] [US2] Unit-тест единства настройки:
+- [X] T018 [P] [US2] Unit-тест единства настройки:
       `karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/llm/LlmChatServiceConsumersTest.kt` —
       при смене `llmProvider`/`llmModel` вызовы ScraperAgent.extractLyrics,
       TextCorrectorAgent.fixSpelling/fixPunctuation и путь SongEditorController (:1179) резолвятся
@@ -190,7 +190,7 @@ SongEditorController) меняют провайдера/модель однов�
 
 ### Implementation
 
-- [ ] T019 [US2] Проверка/доводка: потребители уже вызывают единый `LlmChatService` (T013);
+- [X] T019 [US2] Проверка/доводка: потребители уже вызывают единый `LlmChatService` (T013);
       если всплывает расхождение (например, `llm/Tools.kt` или иные прямые обращения к
       `LmStudioService`/properties) — перевести на единый клиент; grep-подтверждение:
       `grep -rn "LmStudioService" karaoke-app/src/main/kotlin/` → только переименованные ссылки/KDoc

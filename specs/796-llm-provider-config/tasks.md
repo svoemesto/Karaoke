@@ -238,7 +238,7 @@ fallback до миграции (FR-007, FR-008, SC-005, SC-006, решения 4
 
 ### Implementation
 
-- [ ] T023 [P] [US4] Кнопка «Обновить список» в `LlmSection.vue` (T016): повторный запрос
+- [X] T023 [P] [US4] Кнопка «Обновить список» в `LlmSection.vue` (T016): повторный запрос
       `GET /api/llm/providers`; бэкенд — stateless без кеша (T015; grep-подтверждение отсутствия
       кеша в эндпоинте); фасад перечитывает cordis.patch.yml на каждый запрос (T007 — факт:
       stateless, гонок нет — edge case спеки)

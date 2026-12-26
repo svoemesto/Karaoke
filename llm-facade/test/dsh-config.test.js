@@ -8,38 +8,64 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { parseProviders } = require('../dsh-config.js');
 
+// Фактическая структура живого cordis.patch.yml: верхний уровень — СПИСОК патч-записей.
 const FIXTURE = `
+- id: some-other-plugin
+  name: "@deepseek-ai/dsh-other"
+  config:
+    preference: dark
+- id: llm-pi-ai
+  name: "@deepseek-ai/dsh-llm-pi-ai"
+  config:
+    providers:
+      nafanya:
+        displayName: nafanya
+        apiKeyEnv: NAFANYA_API_KEY
+        api: openai-completions
+        baseURL: https://stunnel.technokad.ru/v1
+        models:
+          - id: Qwen3.8-27B
+            name: NAFANYA
+            contextWindow: 262000
+            input: [text, image]
+      ollama-cloud:
+        apiKeyEnv: OLLAMA_CLOUD_API_KEY
+        api: openai-completions
+        baseURL: https://ollama.com/v1
+        models:
+          - id: kimi-k2.6
+            name: kimi-k2.6
+            maxTokens: 262144
+      minimax:
+        apiKeyEnv: MINIMAX_API_KEY
+        models:
+          - id: MiniMax-M4
+`;
+
+// Dict-форма { plugins: [...] } — совместимость (старый fixture).
+const FIXTURE_DICT = `
 plugins:
-  - id: some-other-plugin
-    name: "@deepseek-ai/dsh-other"
-    config:
-      preference: dark
   - id: llm-pi-ai
     name: "@deepseek-ai/dsh-llm-pi-ai"
     config:
       providers:
         nafanya:
-          displayName: nafanya
           apiKeyEnv: NAFANYA_API_KEY
           api: openai-completions
           baseURL: https://stunnel.technokad.ru/v1
-          models:
-            - id: Qwen3.8-27B
-              name: NAFANYA
-              contextWindow: 262000
-              input: [text, image]
-        ollama-cloud:
-          apiKeyEnv: OLLAMA_CLOUD_API_KEY
-          api: openai-completions
-          baseURL: https://ollama.com/v1
-          models:
-            - id: kimi-k2.6
-              name: kimi-k2.6
-              maxTokens: 262144
-        minimax:
-          apiKeyEnv: MINIMAX_API_KEY
-          models:
-            - id: MiniMax-M4
+`;
+
+// Плагин, вложенный в insert-список записи патча.
+const FIXTURE_INSERT = `
+- insert:
+    - id: llm-pi-ai
+      name: "@deepseek-ai/dsh-llm-pi-ai"
+      config:
+        providers:
+          nafanya:
+            apiKeyEnv: NAFANYA_API_KEY
+            api: openai-completions
+            baseURL: https://stunnel.technokad.ru/v1
 `;
 
 test('parseProviders извлекает провайдеры из llm-pi-ai plugin', () => {
@@ -79,8 +105,20 @@ test('битый YAML → ошибка с диагнозом (edge case спек
   assert.throws(() => parseProviders('providers: [не парсится', {}), /dsh_config_parse_error|parse/i);
 });
 
-test('отсутствие секции llm-pi-ai/providers → ошибка', () => {
-  assert.throws(() => parseProviders('plugins:\n  - id: other\n    config: {}\n', {}), /llm-pi-ai|providers/i);
+test('отсутствие llm-pi-ai в списке патч-записей → ошибка', () => {
+  assert.throws(() => parseProviders('- id: other\n  config: {}\n', {}), /llm-pi-ai|providers/i);
+});
+
+test('dict-форма { plugins: [...] } поддерживается (совместимость)', () => {
+  const providers = parseProviders(FIXTURE_DICT, {});
+  assert.equal(providers.length, 1);
+  assert.equal(providers[0].key, 'nafanya');
+});
+
+test('плагин в insert-списке записи патча найден', () => {
+  const providers = parseProviders(FIXTURE_INSERT, {});
+  assert.equal(providers.length, 1);
+  assert.equal(providers[0].key, 'nafanya');
 });
 
 test('значения ключей не попадают в результат парсинга (только имена apiKeyEnv)', () => {

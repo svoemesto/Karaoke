@@ -24,8 +24,20 @@ function parseProviders(yamlText, overrides = {}) {
   } catch (e) {
     throw new Error(`dsh_config_parse_error: битый YAML — ${e.message}`);
   }
-  const plugins = Array.isArray(doc?.plugins) ? doc.plugins : [];
-  const plugin = plugins.find((p) => p && (p.id === PLUGIN_ID || p.name === PLUGIN_NAME));
+  // Фактическая структура cordis.patch.yml (research-462/465 + живой конфиг): верхний
+  // уровень — СПИСОК патч-записей (не dict с ключом plugins). Запись плагина — элемент
+  // списка с id/name (+ config.providers); плагин также может быть вложен в `insert:`
+  // список записи. Dict-форма { plugins: [...] } поддерживается для совместимости.
+  const candidates = Array.isArray(doc)
+    ? doc
+    : Array.isArray(doc?.plugins)
+      ? doc.plugins
+      : [];
+  const plugin =
+    candidates.find((p) => p && (p.id === PLUGIN_ID || p.name === PLUGIN_NAME)) ??
+    candidates
+      .flatMap((p) => (Array.isArray(p?.insert) ? p.insert : []))
+      .find((p) => p && (p.id === PLUGIN_ID || p.name === PLUGIN_NAME));
   if (!plugin) {
     throw new Error('dsh_config_parse_error: плагин llm-pi-ai (@deepseek-ai/dsh-llm-pi-ai) не найден в конфиге');
   }

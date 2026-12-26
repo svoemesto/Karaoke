@@ -1,6 +1,6 @@
 package com.svoemesto.karaokeapp.llm
 
-import com.svoemesto.karaokeapp.services.LmStudioService
+import com.svoemesto.karaokeapp.services.LlmChatService
 
 private const val FIX_SPELLING_SYSTEM_PROMPT =
     """
@@ -91,12 +91,13 @@ internal fun enforcePunctuationOnly(
 }
 
 /**
- * LLM-корректор текста песни (AI-редактор текста в SubsEdit.vue) — через LM Studio (см.
- * [LmStudioService]), тот же сервер и клиент, что и у [ScraperAgent] для поиска текстов песен.
+ * LLM-корректор текста песни (AI-редактор текста в SubsEdit.vue) — через единый клиент
+ * [LlmChatService] (тот же «Пресет DSH»/фасад либо fallback LM Studio, что и у [ScraperAgent]
+ * для поиска текстов песен; решение 3a владельца — одна настройка для всех потребителей).
  */
 object TextCorrectorAgent {
-    fun fixSpelling(text: String): String? = LmStudioService.chat(FIX_SPELLING_SYSTEM_PROMPT, text)
+    fun fixSpelling(text: String): String? = LlmChatService.chat(FIX_SPELLING_SYSTEM_PROMPT, text)
 
     fun fixPunctuation(text: String): String? =
-        LmStudioService.chat(FIX_PUNCTUATION_SYSTEM_PROMPT, text)?.let { enforcePunctuationOnly(text, it) }
+        LlmChatService.chat(FIX_PUNCTUATION_SYSTEM_PROMPT, text)?.let { enforcePunctuationOnly(text, it) }
 }

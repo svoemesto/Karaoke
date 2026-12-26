@@ -1,6 +1,6 @@
 package com.svoemesto.karaokeapp.llm
 
-import com.svoemesto.karaokeapp.services.LmStudioService
+import com.svoemesto.karaokeapp.services.LlmChatService
 import org.springframework.stereotype.Component
 
 /** Маркеры, отделяющие недоверенный текст страницы от инструкций (BR-227/P-12-01). */
@@ -28,9 +28,10 @@ private const val EXTRACT_LYRICS_SYSTEM_PROMPT =
     """
 
 /**
- * Извлекает текст песни из сырого текста веб-страницы через LLM (LM Studio, см.
- * [LmStudioService]). Раньше работал через LangChain4j + Ollama - Ollama-путь считается
- * устаревшим, см. archive/docs/features/llm-lyrics-search.md.
+ * Извлекает текст песни из сырого текста веб-страницы через LLM (единый клиент
+ * [LlmChatService]: «Пресет DSH» через хост-фасад либо fallback LM Studio). Раньше работал
+ * через LangChain4j + Ollama - Ollama-путь считается устаревшим, см.
+ * archive/docs/features/llm-lyrics-search.md.
  *
  * BR-227/P-12-01: текст страницы приходит из внешнего (потенциально подконтрольного атакующему)
  * источника и передаётся в user-сообщении внутри маркеров [PAGE_DATA_START]/[PAGE_DATA_END]
@@ -46,11 +47,14 @@ class ScraperAgent {
         artist: String = "",
         songTitle: String = "",
     ): String =
-        LmStudioService.chat(
+        LlmChatService.chat(
             EXTRACT_LYRICS_SYSTEM_PROMPT,
             buildLyricsUserMessage(artist = artist, songTitle = songTitle, pageContent = pageContent),
         )
-            ?: throw IllegalStateException("LM Studio недоступна (lmStudioUrl не настроен или сервер не отвечает)")
+            ?: throw IllegalStateException(
+                "LLM недоступна: пресет DSH не отвечает (llmProvider/llmModel/llmFacadeUrl) " +
+                    "или fallback lmStudioUrl не настроен/сервер не отвечает (FR-009: без скрытого переключения)"
+            )
 }
 
 /**

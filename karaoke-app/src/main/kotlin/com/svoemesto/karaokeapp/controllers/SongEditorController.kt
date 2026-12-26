@@ -1162,7 +1162,8 @@ class SongEditorController(
     }
 
     // AI-редактор текста (кнопка в SubsEdit.vue): исправление орфографии/пунктуации через LLM -
-    // LM Studio, тот же клиент (LmStudioService), что и ScraperAgent для поиска текстов песен
+    // Единый клиент LLM (LlmChatService: «Пресет DSH» через хост-фасад либо fallback LM Studio),
+    // тот же клиент, что и у ScraperAgent для поиска текстов песен (решение 3a)
     // (см. archive/docs/features/llm-lyrics-search.md). Ничего не сохраняет - фронт показывает результат
     // с подсветкой правок, применяет обычным Apply, сохраняет обычным Save.
     @PostMapping("/edit/correctText")

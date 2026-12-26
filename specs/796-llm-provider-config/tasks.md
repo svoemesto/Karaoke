@@ -26,13 +26,13 @@ TDD там, где tasks требуют (тесты пишутся ДО реал
 
 **Purpose**: инициализация каталога фасада и фиксирующий коммит workflow
 
-- [ ] T001 Создать структуру каталога `llm-facade/` по plan.md: `package.json` (deps: `yaml`;
+- [X] T001 Создать структуру каталога `llm-facade/` по plan.md: `package.json` (deps: `yaml`;
       scripts: `start` = `node server.js`, `test` = `node --test test/`), `.gitignore`
       (`node_modules/`, `config.yaml`), пустые файлы-заготовки `server.js`, `dsh-config.js`,
       `credentials.js`, `adapters/anthropic.js`, `test/`, systemd-юнит `llm-facade.service`
       (FR-011; прецедент `deploy/admin-ip-allowlist.service`: User=nsa, journald-лог,
       EnvironmentFile с токеном — путь /etc/llm-facade.env, установка владельцем по INSTALL.md)
-- [ ] T002 [P] Создать `llm-facade/config.example.yaml` — пример конфига БЕЗ секретов
+- [X] T002 [P] Создать `llm-facade/config.example.yaml` — пример конфига БЕЗ секретов
       (bindAddress: 172.18.0.1, port: 8096, token: `<placeholder — владелец задаёт>`,
       dshConfigPath, credentialsPath, providerOverrides: minimax → protocol anthropic +
       baseURL `https://api.minimax.io/anthropic`; opencode-go → baseURL из каталога pi-ai —
@@ -42,7 +42,7 @@ TDD там, где tasks требуют (тесты пишутся ДО реал
       config.yaml файл 600 с токеном, проверка
       `GET /health` из контейнера; явный шаг приёмки: заполнение providerOverrides для
       opencode-go/minimax из каталога pi-ai (до этого — честный 501, НЕ молчный fallback)
-- [ ] T003 Первый коммит ветки с маркером workflow `[tracker-claim-467]`: фиксирует
+- [X] T003 Первый коммит ветки с маркером workflow `[tracker-claim-467]`: фиксирует
       `specs/796-llm-provider-config/` (spec/plan/research/data-model/contracts/quickstart/tasks),
       правку `knowledge/domains/integration/domain.md` (глоссарий «Пресет DSH», уже в worktree)
       и скелет `llm-facade/` (T001/T002). Перед коммитом: `git status` + `git diff --stat`;
@@ -60,13 +60,13 @@ TDD там, где tasks требуют (тесты пишутся ДО реал
 
 ### Tests (TDD — писать ДО реализации, сначала FAIL)
 
-- [ ] T004 [P] Unit-тесты резолв-цепочки (TDD): `karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/llm/LlmChatServiceTest.kt`
+- [X] T004 [P] Unit-тесты резолв-цепочки (TDD): `karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/llm/LlmChatServiceTest.kt`
       — сценарии: (1) `llmProvider`+`llmModel`+`llmFacadeUrl` заданы → запрос на фасад с
       `X-Facade-Token`/`X-Facade-Provider`; (2) пресет пуст + `lmStudioUrl` задан → прямой вызов;
       (3) ничего не задано → исключение «LLM не настроен»; (4) пресет задан, фасад/провайдер упал →
       исключение с диагностикой, БЕЗ авто-ретрая и БЕЗ скрытого переключения на lmStudio* (FR-009);
       (5) парсинг ответа фасада (`choices[0].message.content`); фейковый транспорт/URL — без сети
-- [ ] T005 [P] Тесты фасада (TDD): `llm-facade/test/dsh-config.test.js` — парсинг fixture
+- [X] T005 [P] Тесты фасада (TDD): `llm-facade/test/dsh-config.test.js` — парсинг fixture
       cordis-структуры (research-462: 6 провайдеров, models[], apiKeyEnv — имена) →
       ProviderProfile[] (data-model § 1–2); битый YAML → ошибка parse; displayName пустой → key;
       `llm-facade/test/auth.test.js` — нет/неверный `X-Facade-Token` → 401, constant-time сверка;
@@ -78,37 +78,37 @@ TDD там, где tasks требуют (тесты пишутся ДО реал
 
 ### Implementation
 
-- [ ] T006 Добавить 4 свойства в `karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt`
+- [X] T006 Добавить 4 свойства в `karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt`
       (`listKaraokeProperties`, рядом с lmStudio*-блоком строки 2592–2619; паттерн
       lyricsSearchEngine :550–554): `llmProvider` (string, ""), `llmModel` (string, ""),
       `llmFacadeUrl` (string, ""), `llmFacadeToken` (string, секрет — BR-247: 600-файл, не БД;
       не отображается открыто в UI). Description — по contracts/backend-api.md § 1. В description
       `lmStudioUrl` добавить пометку «fallback до миграции» (без удаления свойств — FR-008)
-- [ ] T007 [P] Реализовать `llm-facade/dsh-config.js`: парсинг `~/.dsh/profiles/web/cordis.patch.yml`
+- [X] T007 [P] Реализовать `llm-facade/dsh-config.js`: парсинг `~/.dsh/profiles/web/cordis.patch.yml`
       (пакет `yaml`, НЕ grep) — запись плагина `@deepseek-ai/dsh-llm-pi-ai`, секция `providers`;
       извлечение key/displayName/api/baseURL/apiKeyEnv (имя)/models[]/timeoutMs; stateless
       перечитывание на запрос (FR-013); providerOverrides из конфига фасада (protocol+baseURL для
       провайдеров без конфиг-значений); битый YAML → ошибка с диагнозом (edge case спеки)
-- [ ] T008 [P] Реализовать `llm-facade/credentials.js`: резолв ключей по `apiKeyEnv` из refs
+- [X] T008 [P] Реализовать `llm-facade/credentials.js`: резолв ключей по `apiKeyEnv` из refs
       `~/.dsh/.credentials.yaml` и launch-environment (тот же механизм, что llm-pi-ai:
       research-465 § 1/§ 3); `keyConfigured` — только boolean-факт; значения ключей не покидают
       хост (ни в ответы, ни в логи); промах → loud fail `MISSING_CREDENTIAL`-паттерн (без
       подхватывания постороннего ambient-ключа)
-- [ ] T009 Реализовать `llm-facade/server.js` ядро: HTTP-сервис (bind из config: 172.18.0.1:8096 —
+- [X] T009 Реализовать `llm-facade/server.js` ядро: HTTP-сервис (bind из config: 172.18.0.1:8096 —
       факт приёмки лида: порт свободен, bridge-адрес существует); аутентификация
       `X-Facade-Token` constant-time → 401; `GET /models` (T007+T008 → ProviderProfile[]);
       `GET /health` (без токена); ошибки: 500 dsh_config_parse_error, 503 конфиг/credentials
       недоступен (диагностика в журнал фасада) — контракты/facade-api.md § 1, § 3
-- [ ] T010 Реализовать `llm-facade/adapters/anthropic.js`: конвертация OpenAI chat/completions →
+- [X] T010 Реализовать `llm-facade/adapters/anthropic.js`: конвертация OpenAI chat/completions →
       anthropic messages API и ответа → обратно (minimax, FR-005/решение 4a+Q1а); без адаптера/
       декларации для unknown-протокола — честный 501 «протокол не поддерживается»
-- [ ] T011 Реализовать `POST /v1/chat/completions` в `llm-facade/server.js`: заголовок
+- [X] T011 Реализовать `POST /v1/chat/completions` в `llm-facade/server.js`: заголовок
       `X-Facade-Provider` (route key); маршрутизация — openai-completions → прямой форвард на
       baseURL с Bearer-ключом; lmstudio/nsa-server → существующий LiteLLM-шлюз (baseURL из
       конфига: 127.0.0.1:4001 / llm.sm-karaoke.ru — FR-012, конфиг LiteLLM НЕ расширяется);
       anthropic → адаптер (T010); ошибки 400/401/404/409/424/501/502 — контракты/facade-api.md § 2;
       таймауты из конфига провайдера или дефолт фасада
-- [ ] T012 Обобщить `LmStudioService` → `LlmChatService`
+- [X] T012 Обобщить `LmStudioService` → `LlmChatService`
       (`karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/LmStudioService.kt` →
       `services/LlmChatService.kt`): API `chat(systemPrompt, userText): String?` сохранён;
       резолв-цепочка на каждый вызов (research.md § 2, data-model § 7): пресет → фасад
@@ -121,12 +121,12 @@ TDD там, где tasks требуют (тесты пишутся ДО реал
       `LmStudioChatRequestDto`/`LmStudioMessageDto`/`LmStudioChatResponseDto`/
       `LmStudioChoiceDto`/`LmStudioChoiceMessageDto` — минимальный diff, переименование DTO НЕ
       требуется (переименовывается только сам клиент: LmStudioService → LlmChatService)
-- [ ] T013 Обновить импорты потребителей (логика НЕ меняется):
+- [X] T013 Обновить импорты потребителей (логика НЕ меняется):
       `karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/llm/ScraperAgent.kt:49` и
       `karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/llm/TextCorrectorAgent.kt:98,100` →
       `LlmChatService.chat`; `SongEditorController.kt` — без изменений (работает через
       TextCorrectorAgent, :1179 — факт приёмки лида); обновить KDoc-ссылки на LmStudioService
-- [ ] T014 Проверить тесты: `./gradlew :karaoke-app:test --tests '*LlmChatService*'` — T004
+- [X] T014 Проверить тесты: `./gradlew :karaoke-app:test --tests '*LlmChatService*'` — T004
       сначала падали, после T012 зелёные; `cd llm-facade && npm test` — T005 сначала падали,
       после T007–T011 зелёные
 - [ ] T014a **ДОПОЛНИТЕЛЬНЫЙ гейт лида (решение 2026-12-26)**: по завершении T014 (прогон

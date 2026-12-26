@@ -5,6 +5,7 @@ import SongsView from '../views/SongsView.vue'
 import PublishView from '../views/PublishView.vue'
 import ProcessesView from '../views/ProcessesView.vue'
 import PropertiesView from '../views/PropertiesView.vue'
+import LlmView from '../views/LlmView.vue'
 import AuthorsView from '../views/AuthorsView.vue'
 import AlbumsView from '../views/AlbumsView.vue'
 import SiteUsersView from '../views/SiteUsersView.vue'
@@ -51,6 +52,11 @@ const routes = [
     path: '/properties',
     name: 'properties',
     component: PropertiesView,
+  },
+  {
+    path: '/llm',
+    name: 'llm',
+    component: LlmView,
   },
   {
     path: '/authors',

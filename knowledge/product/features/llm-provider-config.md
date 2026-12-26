@@ -67,7 +67,8 @@ DSH-стек админ-машины уже настроен (6 провайде
 - свойства `llmProvider`/`llmModel`/`llmFacadeUrl`/`llmFacadeToken` (секрет — BR-247:
   файл 600, не БД) — редактирование штатным `POST /api/properties/setproperty` (FR-010),
   без перезапуска приложения (SC-001);
-- секция «LLM» в админке (`webvue3/src/components/Properties/LlmSection.vue`): статус фасада,
+- страница «LLM» в админке (роут `/llm`, ссылка в левой панели; `webvue3/src/views/LlmView.vue`
+  + `webvue3/src/components/Properties/LlmSection.vue`): статус фасада,
   двухуровневый выбор (провайдер → модель), предупреждение при `keyConfigured=false`, кнопка
   «Обновить список» (US4), блок ручного fallback; индикатор fallback — только когда пресет
   НЕ выбран.

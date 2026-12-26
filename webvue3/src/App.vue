@@ -35,6 +35,9 @@
               <router-link class="nav-link" to="/properties">Настройки</router-link>
             </li>
             <li class="nav-item">
+              <router-link class="nav-link" to="/llm">LLM</router-link>
+            </li>
+            <li class="nav-item">
               <router-link class="nav-link" to="/dictionaries">Словари</router-link>
             </li>
             <li class="nav-item"><router-link class="nav-link" to="/news">Новости</router-link></li>

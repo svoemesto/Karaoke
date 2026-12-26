@@ -1,106 +1,172 @@
 <template>
   <div class="llm-section">
-    <h5>LLM — «Пресет DSH»</h5>
+    <!-- Блок 1: «Пресет DSH» (статус фасада + выбор провайдера/модели) -->
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-bold">LLM — «Пресет DSH»</span>
+        <button
+          class="btn btn-outline-secondary btn-sm"
+          type="button"
+          :disabled="isLoading"
+          @click="loadProviders"
+        >
+          {{ isLoading ? 'Обновление…' : 'Обновить список' }}
+        </button>
+      </div>
+      <div class="card-body">
+        <!-- Статус фасада (ui-contract § 1): доступен/недоступен + сообщение при отказе -->
+        <div v-if="isLoading" class="d-flex align-items-center gap-2 text-muted small mb-3">
+          <span class="spinner-border spinner-border-sm text-primary" role="status" />
+          Загрузка списка провайдеров…
+        </div>
+        <div v-else-if="facadeAvailable" class="alert alert-success py-2 small mb-3">
+          Фасад DSH доступен
+        </div>
+        <div v-else class="alert alert-danger py-2 small mb-3" v-text="facadeError" />
 
-    <!-- Статус фасада (ui-contract § 1): доступен/недоступен + сообщение при отказе -->
-    <div v-if="isLoading" class="llm-status">Загрузка списка провайдеров…</div>
-    <div v-else-if="facadeAvailable" class="llm-status llm-status-ok">Фасад DSH доступен</div>
-    <div v-else class="llm-status llm-status-down" v-text="facadeError" />
+        <!-- US3 AC1: при недоступном фасаде выбор из списка недоступен — понятное
+             сообщение; ручной ввод — в блоке «Ручной fallback» ниже (решение 463 Q3а). -->
+        <div v-if="!facadeAvailable && !isLoading" class="alert alert-warning py-2 small mb-0">
+          Выбор из списка недоступен: {{ facadeError }} — введите провайдера вручную в блоке «Ручной
+          fallback» ниже
+        </div>
 
-    <button
-      class="llm-refresh"
-      type="button"
-      :disabled="isLoading"
-      @click="loadProviders"
-      v-text="isLoading ? 'Обновление…' : 'Обновить список'"
-    />
+        <!-- Выбор пресета DSH (решение 463 Q5: два уровня) -->
+        <template v-if="facadeAvailable && providers.length > 0">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="llm-provider-select" class="form-label small fw-bold">Провайдер</label>
+              <select
+                id="llm-provider-select"
+                v-model="selectedProviderKey"
+                class="form-select form-select-sm"
+                @change="onProviderChange"
+              >
+                <option value="">— не выбран (работает fallback) —</option>
+                <option v-for="provider in providers" :key="provider.key" :value="provider.key">
+                  {{ provider.displayName || provider.key }}
+                </option>
+              </select>
+            </div>
 
-    <!-- US3 AC1: при недоступном фасаде выбор из списка недоступен — понятное
-         сообщение; ручной ввод — в блоке ниже (решение 463 Q3а). -->
-    <div v-if="!facadeAvailable && !isLoading" class="llm-fallback-note">
-      Выбор из списка недоступен: {{ facadeError }} — введите провайдера вручную в блоке «Ручной
-      fallback» ниже
+            <div v-if="selectedProvider" class="col-md-6">
+              <label for="llm-model-select" class="form-label small fw-bold">Модель</label>
+              <select
+                id="llm-model-select"
+                v-model="selectedModelId"
+                class="form-select form-select-sm"
+              >
+                <option value="">— не выбрана —</option>
+                <option v-for="model in providerModels" :key="model.id" :value="model.id">
+                  {{ model.name || model.id }}
+                </option>
+              </select>
+            </div>
+          </div>
+
+          <!-- edge case спеки: ключ провайдера не настроен в DSH — выбор не блокируется,
+               но оператор видит риск (запросы будут отклонены фасадом с 409) -->
+          <div
+            v-if="selectedProvider && !selectedProvider.keyConfigured"
+            class="alert alert-warning py-2 small mt-3 mb-0"
+          >
+            Ключ провайдера не настроен в DSH — запросы через этого провайдера будут отклонены
+          </div>
+
+          <div class="d-flex align-items-center gap-3 mt-3">
+            <button
+              class="btn btn-primary btn-sm"
+              type="button"
+              :disabled="isSaving || !selectedProviderKey || !selectedModelId"
+              @click="savePreset"
+            >
+              {{ isSaving ? 'Сохранение…' : 'Сохранить пресет' }}
+            </button>
+            <!-- Ключи провайдеров НЕ отображаются (FR-004): только факт «токен задан/не задан» -->
+            <span class="text-muted small" v-text="facadeTokenFact" />
+          </div>
+          <div
+            v-if="saveError"
+            class="alert alert-danger py-2 small mt-2 mb-0"
+            v-text="saveError"
+          />
+        </template>
+
+        <!-- SC-006: обратная совместимость видна оператору — работает fallback LM Studio -->
+        <div v-if="fallbackActive" class="alert alert-success py-2 small mt-2 mb-0">
+          Пресет DSH не выбран — работает fallback LM Studio (lmStudioUrl)
+        </div>
+      </div>
     </div>
 
-    <!-- Выбор пресета DSH (решение 463 Q5: два уровня) -->
-    <div v-if="facadeAvailable && providers.length > 0" class="llm-preset">
-      <div class="llm-field">
-        <label for="llm-provider-select">Провайдер</label>
-        <select id="llm-provider-select" v-model="selectedProviderKey" @change="onProviderChange">
-          <option value="">— не выбран (работает fallback) —</option>
-          <option v-for="provider in providers" :key="provider.key" :value="provider.key">
-            {{ provider.displayName || provider.key }}
-          </option>
-        </select>
-      </div>
-
-      <!-- edge case спеки: ключ провайдера не настроен в DSH — выбор не блокируется,
-           но оператор видит риск (запросы будут отклонены фасадом с 409) -->
-      <div v-if="selectedProvider && !selectedProvider.keyConfigured" class="llm-warning">
-        Ключ провайдера не настроен в DSH — запросы через этого провайдера будут отклонены
-      </div>
-
-      <div v-if="selectedProvider" class="llm-field">
-        <label for="llm-model-select">Модель</label>
-        <select id="llm-model-select" v-model="selectedModelId">
-          <option value="">— не выбрана —</option>
-          <option v-for="model in providerModels" :key="model.id" :value="model.id">
-            {{ model.name || model.id }}
-          </option>
-        </select>
-      </div>
-
-      <button
-        class="llm-save"
-        type="button"
-        :disabled="isSaving || !selectedProviderKey || !selectedModelId"
-        @click="savePreset"
-        v-text="isSaving ? 'Сохранение…' : 'Сохранить пресет'"
-      />
-
-      <!-- Ключи провайдеров НЕ отображаются (FR-004): только факт «токен фасада задан/не задан» -->
-      <div class="llm-token-fact" v-text="facadeTokenFact" />
-
-      <div v-if="saveError" class="llm-error" v-text="saveError" />
-    </div>
-
-    <!-- SC-006: обратная совместимость видна оператору — работает fallback LM Studio -->
-    <div v-if="fallbackActive" class="llm-fallback-active">
-      Пресет DSH не выбран — работает fallback LM Studio (lmStudioUrl)
-    </div>
-
-    <!-- Ручной fallback (решение 463 Q3а / FR-007): отдельный блок всегда -->
-    <div class="llm-fallback">
-      <h6>Ручной fallback (OpenAI-compatible)</h6>
-      <div class="llm-field">
-        <label for="llm-fallback-url">URL провайдера (lmStudioUrl)</label>
-        <input id="llm-fallback-url" v-model="lmStudioUrl" type="text" />
-      </div>
-      <div class="llm-field">
-        <label for="llm-fallback-model">Модель (lmStudioModel)</label>
-        <input id="llm-fallback-model" v-model="lmStudioModel" type="text" />
-      </div>
-      <div class="llm-field">
-        <label for="llm-fallback-key">Ключ (lmStudioApiKey)</label>
-        <input id="llm-fallback-key" v-model="lmStudioApiKey" type="password" autocomplete="off" />
-      </div>
-      <div class="llm-field">
-        <label for="llm-fallback-timeout">Таймаут, мс (lmStudioTimeoutMs)</label>
-        <input
-          id="llm-fallback-timeout"
-          v-model.number="lmStudioTimeoutMs"
-          type="number"
-          min="1000"
+    <!-- Блок 2: ручной fallback (решение 463 Q3а / FR-007) -->
+    <div class="card mb-3">
+      <div class="card-header fw-bold">Ручной fallback (OpenAI-compatible)</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="llm-fallback-url" class="form-label small fw-bold"
+              >URL провайдера (lmStudioUrl)</label
+            >
+            <input
+              id="llm-fallback-url"
+              v-model="lmStudioUrl"
+              type="text"
+              class="form-control form-control-sm"
+            />
+          </div>
+          <div class="col-md-6">
+            <label for="llm-fallback-model" class="form-label small fw-bold"
+              >Модель (lmStudioModel)</label
+            >
+            <input
+              id="llm-fallback-model"
+              v-model="lmStudioModel"
+              type="text"
+              class="form-control form-control-sm"
+            />
+          </div>
+          <div class="col-md-6">
+            <label for="llm-fallback-key" class="form-label small fw-bold"
+              >Ключ (lmStudioApiKey)</label
+            >
+            <input
+              id="llm-fallback-key"
+              v-model="lmStudioApiKey"
+              type="password"
+              autocomplete="off"
+              class="form-control form-control-sm"
+            />
+          </div>
+          <div class="col-md-6">
+            <label for="llm-fallback-timeout" class="form-label small fw-bold"
+              >Таймаут, мс (lmStudioTimeoutMs)</label
+            >
+            <input
+              id="llm-fallback-timeout"
+              v-model.number="lmStudioTimeoutMs"
+              type="number"
+              min="1000"
+              class="form-control form-control-sm"
+            />
+          </div>
+        </div>
+        <div class="mt-3">
+          <button
+            class="btn btn-primary btn-sm"
+            type="button"
+            :disabled="isSavingFallback"
+            @click="saveFallback"
+          >
+            {{ isSavingFallback ? 'Сохранение…' : 'Сохранить fallback' }}
+          </button>
+        </div>
+        <div
+          v-if="fallbackError"
+          class="alert alert-danger py-2 small mt-2 mb-0"
+          v-text="fallbackError"
         />
       </div>
-      <button
-        class="llm-save"
-        type="button"
-        :disabled="isSavingFallback"
-        @click="saveFallback"
-        v-text="isSavingFallback ? 'Сохранение…' : 'Сохранить fallback'"
-      />
-      <div v-if="fallbackError" class="llm-error" v-text="fallbackError" />
     </div>
   </div>
 </template>
@@ -279,79 +345,9 @@ export default {
 </script>
 
 <style scoped>
+/* Оформление — стандартные классы Bootstrap 5 (card/form-select/btn/alert), как в остальной
+   админке; локальных цветов/рамок нет. */
 .llm-section {
-  margin: 10px 0 20px 0;
-  padding: 12px 16px;
-  border: 1px solid #d0d0d0;
-  border-radius: 8px;
-  background: #fafafa;
-  max-width: 900px;
   width: 100%;
-}
-
-.llm-section h5 {
-  margin-top: 0;
-}
-
-.llm-section h6 {
-  margin: 8px 0;
-}
-
-.llm-status {
-  margin: 8px 0;
-}
-
-.llm-status-ok {
-  color: #1a7f37;
-}
-
-.llm-status-down {
-  color: #b42318;
-}
-
-.llm-refresh,
-.llm-save {
-  margin: 8px 0;
-  padding: 4px 12px;
-}
-
-.llm-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 8px 0;
-  max-width: 500px;
-}
-
-.llm-warning {
-  color: #b45309;
-  margin: 6px 0;
-}
-
-.llm-error {
-  color: #b42318;
-  margin: 6px 0;
-}
-
-.llm-token-fact {
-  color: #555;
-  font-size: 0.85rem;
-  margin: 6px 0;
-}
-
-.llm-fallback-active {
-  color: #1a7f37;
-  margin: 8px 0;
-}
-
-.llm-fallback-note {
-  color: #b45309;
-  margin: 8px 0;
-}
-
-.llm-fallback {
-  border-top: 1px solid #d0d0d0;
-  margin-top: 12px;
-  padding-top: 8px;
 }
 </style>

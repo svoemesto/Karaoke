@@ -1,7 +1,10 @@
 <template>
-  <div class="llmview">
-    <!-- Отдельная страница «LLM» (решение владельца 2026-12-26, отменяет решение 463 Q1
-         «отдельный роут НЕ создаётся»): ссылка в левой панели, роут /llm. -->
+  <div class="container-fluid llm-view">
+    <h2 class="mb-2">LLM</h2>
+    <p class="text-muted small mb-3">
+      Настройка LLM-провайдера: пресет DSH-фасада (провайдер → модель) или ручной fallback
+      (OpenAI-compatible). Изменения применяются без перезапуска приложения.
+    </p>
     <LlmSection />
   </div>
 </template>
@@ -21,14 +24,3 @@ export default {
   },
 }
 </script>
-
-<style scoped>
-.llmview {
-  display: flex;
-  flex-direction: column;
-  margin: 10px auto;
-  width: 100%;
-  max-width: 960px;
-  padding: 0 16px;
-}
-</style>

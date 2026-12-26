@@ -133,9 +133,11 @@ karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/llm/
 └── LlmChatServiceTest.kt        # unit-тесты резолв-цепочки и fallback (без сети)
 
 webvue3/src/
-├── views/PropertiesView.vue     # + секция «LLM» (или отдельный компонент-карточка)
+├── views/LlmView.vue            # НОВЫЙ: отдельная страница «LLM» (роут /llm, ссылка в левой панели)
+├── router/index.js              # + роут /llm
+├── App.vue                      # + ссылка «LLM» в левой панели
 └── components/Properties/
-    └── LlmSection.vue           # НОВЫЙ: select провайдер→модель + ручной fallback + статус фасада
+    └── LlmSection.vue           # select провайдер→модель + ручной fallback + статус фасада
 
 knowledge/
 ├── product/features/llm-provider-config.md   # per-feature документ (FR-009, R-32)

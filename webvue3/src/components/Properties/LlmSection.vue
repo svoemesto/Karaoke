@@ -109,8 +109,8 @@
 import { promisedXMLHttpRequest } from '../../lib/utils.js'
 
 /**
- * Секция «LLM» на странице «Свойства» (specs/796-llm-provider-config, KARAOKE-467;
- * contracts/ui-contract.md): статус хост-фасада DSH-провайдеров, выбор «Пресета DSH»
+ * Секция «LLM» — содержимое отдельной страницы «LLM» (/llm, LlmView.vue; specs/796-llm-provider-config,
+ * KARAOKE-467; contracts/ui-contract.md): статус хост-фасада DSH-провайдеров, выбор «Пресета DSH»
  * (провайдер → модель), предупреждение о ненастроенном ключе, ручной fallback.
  *
  * Данные — GET /api/llm/providers (stateless, FR-013) при загрузке + кнопка

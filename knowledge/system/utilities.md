@@ -249,7 +249,7 @@ AI-обёртки: тонкие клиенты над локальными AI-с
 
 ### Сервисы (по grep)
 
-- **LM Studio** (chat completions): см. [LmStudioService.kt](../domains/storage/components/karaoke-storage-service.md) (P0 gaps).
+- **LM Studio / фасад DSH** (chat completions): см. [LlmChatService.kt](../domains/integration/components/external-api-clients.md) (единый LLM-клиент; P0 gaps).
 - **Whisper ASR** (распознавание речи): см. `WhisperAsrService.kt`
   (упоминается в P0 как gaps).
 - **Alignment** (forced alignment маркеров): см. `AlignmentServiceClient.kt`.
@@ -551,8 +551,8 @@ UUID-генерация. Используется для:
 3. **`UtilsPictures.kt` + `SVG.kt` + `UtilsPlaywright.kt`**: 2190 строк
    в сумме. Может быть один `ImageUtils.kt`.
 
-4. **`UtilsAI.kt`**: 919 строк. LmStudio/Whisper/Alignment — могут
-   быть отдельные файлы (как `LmStudioService.kt`).
+4. **`UtilsAI.kt`**: 919 строк. LLM/Whisper/Alignment — могут
+   быть отдельные файлы (как `LlmChatService.kt`).
 
 ## Конвенции (CONSTITUTION/CONTRIBUTING)
 

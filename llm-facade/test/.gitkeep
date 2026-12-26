@@ -1,0 +1,2 @@
+# Тесты фасада (node --test): dsh-config.test.js, auth.test.js, credentials.test.js,
+# anthropic-adapter.test.js, routing.test.js — Phase 2 Foundational (T005/T014 tasks.md).

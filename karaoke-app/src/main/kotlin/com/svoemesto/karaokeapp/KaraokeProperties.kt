@@ -2600,7 +2600,9 @@ val listKaraokeProperties =
             defaultValue = "",
             description =
                 "LM Studio: полный URL /v1/chat/completions. Берите адрес из LM Studio -> Developer -> " +
-                    "Local Server -> \"Reachable at\" (обычно LAN IP хоста, не host.docker.internal). Пусто = функция выключена",
+                    "Local Server -> \"Reachable at\" (обычно LAN IP хоста, не host.docker.internal). Пусто = функция выключена. " +
+                    "Fallback: используется, когда пресет DSH (llmProvider/llmModel) не выбран (FR-008); " +
+                    "также служит ручным fallback-вводом произвольного OpenAI-compatible провайдера (FR-007)",
         ),
         KaraokeProperty(
             key = "lmStudioModel",
@@ -2615,7 +2617,39 @@ val listKaraokeProperties =
         KaraokeProperty(
             key = "lmStudioTimeoutMs",
             defaultValue = 120_000L,
-            description = "LM Studio: таймаут HTTP-запроса (миллисекунды)",
+            description =
+                "LM Studio: таймаут HTTP-запроса (миллисекунды). Также общий таймаут вызовов " +
+                    "хост-фасада LLM (llmProvider/llmModel)",
+        ),
+        // Настраиваемый LLM-провайдер (specs/796-llm-provider-config, KARAOKE-467): «Пресет DSH» —
+        // пара провайдер+модель из конфигурации DSH админ-машины; запросы идут через хост-фасад
+        // (llm-facade/, bridge-адрес) с ключами из DSH-credentials (в Karaoke НЕ дублируются, FR-004).
+        // Пустые llmProvider/llmModel → работает fallback lmStudio* как прежде (FR-008/SC-006).
+        KaraokeProperty(
+            key = "llmProvider",
+            defaultValue = "",
+            description =
+                "LLM: route key провайдера DSH («Пресет DSH») из списка хост-фасада (/api/llm/providers). " +
+                    "Пусто = пресет не выбран, работает fallback lmStudio*",
+        ),
+        KaraokeProperty(
+            key = "llmModel",
+            defaultValue = "",
+            description = "LLM: id модели провайдера DSH (из списка хост-фасада). Пусто = пресет не выбран",
+        ),
+        KaraokeProperty(
+            key = "llmFacadeUrl",
+            defaultValue = "",
+            description =
+                "LLM: базовый URL хост-фасада DSH-провайдеров (bridge-адрес, например http://172.18.0.1:8096). " +
+                    "Пусто = пресет недоступен; при выбранном пресете — ошибка, НЕ скрытый fallback на lmStudio* (FR-009)",
+        ),
+        KaraokeProperty(
+            key = "llmFacadeToken",
+            defaultValue = "",
+            description =
+                "LLM: shared secret заголовка X-Facade-Token хост-фасада (секрет, BR-247: хранится в " +
+                    "Karaoke.properties файл 600, не в БД; в UI не отображается открыто). Значение НЕ коммитится",
         ),
         // Автоматическая премиум-публикация при становлении песни доступной (specs/122-premium-auto-publish).
         // Отдельный плановый тик (PremiumAutoPublishScheduler) ищет песни с newsPremiumPublishPending=true

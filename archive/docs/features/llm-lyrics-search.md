@@ -119,8 +119,9 @@ web-поиск (fourget) + скрейпинг сайтов + LLM-анализ (L
    - Обрезка длинного текста — `truncateForLlm`, лимит `MAX_PAGE_TEXT_CHARS` (8000)
      и **по границе строки**, а не по символу: иначе последняя строка уходит в
      модель обрубленной посередине слова.
-7. **LLM-анализ** — `ScraperAgent.kt` через `LmStudioService.kt` (тонкий клиент над
-   OpenAI-совместимым `/v1/chat/completions` LM Studio, поднятого на хост-машине админа):
+7. **LLM-анализ** — `ScraperAgent.kt` через `LlmChatService.kt` (единый LLM-клиент:
+   «Пресет DSH» через хост-фасад либо fallback LM Studio, OpenAI-совместимый
+   `/v1/chat/completions`; переименован из `LmStudioService`, спека 796):
    - Структурирование текста (разбивка на строки/куплеты/припевы).
    - Нормализация аккордов (`Am`, `A minor`, `a-moll` → `Am`).
    - Определение ключа и BPM.
@@ -280,7 +281,7 @@ web-поиск (fourget) + скрейпинг сайтов + LLM-анализ (L
 - [`LyricsFinderService.kt`](../../karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/llm/LyricsFinderService.kt) — главный оркестратор
 - [`ScraperAgent.kt`](../../karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/llm/ScraperAgent.kt) — извлечение текста песни из HTML через LLM
 - [`TextCorrectorAgent.kt`](../../karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/llm/TextCorrectorAgent.kt) — AI-редактор текста (SubsEdit.vue)
-- [`LmStudioService.kt`](../../karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/LmStudioService.kt) — тонкий клиент LM Studio
+- [`LlmChatService.kt`](../../karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/LlmChatService.kt) — единый LLM-клиент («Пресет DSH» через хост-фасад, fallback LM Studio; переименован из `LmStudioService`)
 - [`Tools.kt`](../../karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/llm/Tools.kt) — инструменты для LLM (`SearchTool`), `filterUselessLyricsUrls` (post-filter, см. specs/294)
 - [`UtilsAI.kt`](../../karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/UtilsAI.kt) — `getLyricsSearch` (диспетчер движков), `getYandexSearch`, `LyricsSearchEngine`, `applyFoundLyricsIfMissing` (единая автоподстановка, см. пункт 3)
 - [`AlbumCoverFinder.kt`](../../karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/AlbumCoverFinder.kt) — `AlbumCoverService`, `AlbumCoverSearchEngine`

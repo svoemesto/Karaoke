@@ -38,7 +38,7 @@
 | 7 | `TelegramUpdatesConsumer` | `services/TelegramUpdatesConsumer.kt` | Consumer getUpdates (long-polling) | Telegram Bot API |
 | 8 | `TelegramProxyManager` | `services/TelegramProxyManager.kt` | Управление SOCKS proxy | Утилита |
 | 9 | `TelegramAutoPublishService` | `services/TelegramAutoPublishService.kt` | Оркестратор авто-постинга | (оркестратор) |
-| 10 | `LmStudioService` | `services/LmStudioService.kt` | OpenAI-совместимый /v1/chat/completions | HTTP POST |
+| 10 | `LlmChatService` | `services/LlmChatService.kt` | Единый LLM-клиент: «Пресет DSH» через хост-фасад либо fallback LM Studio (OpenAI-compatible /v1/chat/completions) | HTTP POST |
 | 11 | `WhisperAsrService` | `services/WhisperAsrService.kt` | Whisper ASR (multipart upload) | HTTP multipart |
 | 12 | `AlignmentServiceClient` | `services/AlignmentServiceClient.kt` | Forced alignment маркеров | HTTP multipart |
 | 13 | `GeoIpService` | `services/GeoIpService.kt` | api.country.is/<ip> | HTTP GET |
@@ -189,21 +189,33 @@ TTL (`vkProxyModeTtlMs`) с авто-возвратом. **Отличие**: п�
 
 ---
 
-### 10. `LmStudioService`
+### 10. `LlmChatService`
 
-**Файл**: `karaoke-app/.../services/LmStudioService.kt`.
+**Файл**: `karaoke-app/.../services/LlmChatService.kt` (переименован из `LmStudioService`,
+спека 796-llm-provider-config / KARAOKE-467; DTO-имена переиспользованы).
 
-**Что**: тонкий клиент над LM Studio (OpenAI-совместимый
-`/v1/chat/completions`), поднятым на **хост-машине админа отдельно
-от контейнеров** этого проекта. LM Studio с включённым
-«Обслуживание по локальной сети» слушает конкретный LAN IP хоста
-(не 0.0.0.0), поэтому `host.docker.internal` не подходит.
+**Что**: единый клиент LLM для всех потребителей (парсинг `ScraperAgent`, коррекция
+`TextCorrectorAgent`, AI-редактор SubsEdit — решение 3a владельца: одна настройка).
+Резолв-цепочка на каждый вызов (без кеша и перезапуска):
+1. «Пресет DSH» (`llmProvider`+`llmModel`) → хост-фасад DSH-провайдеров
+   (`llm-facade/`, Node.js на админ-машине, bind bridge-адрес `172.18.0.1:8096`):
+   `POST {llmFacadeUrl}/v1/chat/completions` с `X-Facade-Token`/`X-Facade-Provider`;
+   фасад берёт baseURL и ключи из DSH-конфига — в Karaoke ключи не дублируются (FR-004);
+2. иначе `lmStudioUrl` → прямой вызов OpenAI-compatible URL (прежняя логика LM Studio:
+   «Обслуживание по локальной сети» слушает LAN IP хоста, не 0.0.0.0, поэтому
+   `host.docker.internal` не подходит);
+3. иначе → «LLM не настроен» → ошибка задания очереди.
+Отказ настроенного пресета — ошибка с диагностикой БЕЗ авто-ретрая и скрытого
+переключения (FR-009).
 
 **Конфигурация** через `KaraokeProperties`:
 
+- `llmProvider` / `llmModel` — «Пресет DSH» (route key провайдера + id модели).
+- `llmFacadeUrl` — базовый URL хост-фасада (bridge-адрес, например `http://172.18.0.1:8096`).
+- `llmFacadeToken` — shared secret `X-Facade-Token` (BR-247: файл 600, не БД).
 - `lmStudioUrl` — URL хоста.
 - `lmStudioModel` — название модели.
-- `lmStudioTimeoutMs` — timeout (default 120s).
+- `lmStudioTimeoutMs` — timeout (default 120s); также общий таймаут вызовов фасада.
 - `lmStudioApiKey` — Bearer token (опционально).
 
 **Метод**: `chat(systemPrompt, userText): String?`.
@@ -361,7 +373,7 @@ TTL (`vkProxyModeTtlMs`) с авто-возвратом. **Отличие**: п�
 токен → `false`; иначе POST `/validate` (form: `secret`, `token`,
 `ip`) и результат `status == "ok"`.
 
-**Тонкие ML-клиенты** (`LmStudioService`, `WhisperAsrService`,
+**Тонкие ML-клиенты** (`LlmChatService`, `WhisperAsrService`,
 `AlignmentServiceClient`) при любой ошибке (пустой URL, не-2xx,
 исключение) возвращают `null` — retry-политики у них нет, решение
 принимает вызывающий код.

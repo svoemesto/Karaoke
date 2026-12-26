@@ -1,0 +1,17 @@
+{
+  "name": "karaoke-llm-facade",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Хост-фасад DSH-провайдеров для Karaoke: GET /models + POST /v1/chat/completions (specs/796-llm-provider-config, KARAOKE-467)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "yaml": "^2.4.0"
+  }
+}

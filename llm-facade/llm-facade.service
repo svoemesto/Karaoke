@@ -1,0 +1,33 @@
+[Unit]
+Description=Karaoke: хост-фасад DSH-провайдеров (GET /models + POST /v1/chat/completions)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# ExecStart указывает на УСТАНОВЛЕННЫЙ экземпляр сервиса, а не на файл в рабочем дереве:
+# checkout может содержать незакоммиченные правки, и юнит не должен зависеть от его
+# состояния (прецедент deploy/admin-ip-allowlist.service). Установка на целевой машине —
+# по чеклисту llm-facade/INSTALL.md (действие владельца, прецедент ADR local-0015):
+#   sudo install -m 755 -d /usr/local/lib/llm-facade
+#   sudo rsync -a --exclude node_modules --exclude config.yaml llm-facade/ /usr/local/lib/llm-facade/
+#   cd /usr/local/lib/llm-facade && sudo npm install --omit=dev
+#   sudo cp llm-facade.service /etc/systemd/system/llm-facade.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now llm-facade
+ExecStart=/usr/bin/node /usr/local/lib/llm-facade/server.js
+User=nsa
+Group=nsa
+# Токен X-Facade-Token — из файла с правами 600 (создаёт владелец; в репозитории НЕ хранится):
+#   /etc/llm-facade.env  (LLM_FACADE_TOKEN=…)
+# Конфиг фасада (bind/port/пути/providerOverrides) — /etc/llm-facade/config.yaml
+# (копия config.example.yaml из репозитория, заполнена владельцем, права 600).
+EnvironmentFile=-/etc/llm-facade.env
+Environment=LLM_FACADE_CONFIG=/etc/llm-facade/config.yaml
+# Журнал: journald (контракт journal-format.md). Значения ключей в журнал не пишутся.
+StandardOutput=journal
+StandardError=journal
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

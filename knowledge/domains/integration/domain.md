@@ -42,6 +42,7 @@ docker-сети и подписать SigV4 если нужно. См.
 | **`TelegramUpdatesConsumer`** | Long-polling для отлова channel_post. |
 | **`TelegramProxyManager`** | Управление SOCKS-прокси (MTU black-hole). |
 | **`LmStudioService`** | OpenAI-совместимый /v1/chat/completions (LAN-only). |
+| **Пресет DSH** | Пара «провайдер + модель» из конфигурации DSH на админ-машине; единица выбора LLM в админке Karaoke: baseURL и ключ берутся из уже настроенного DSH-стека (хост-фасад), в Karaoke не дублируются — решение владельца, [KARAOKE-463](https://tracker.sm-karaoke.ru/svoemesto/browse/KARAOKE-463). |
 | **`WhisperAsrService`** | Whisper ASR (HTTP multipart). |
 | **`AlignmentServiceClient`** | Forced alignment маркеров. |
 | **`GeoIpService`** | api.country.is (двухуровневый кэш; батч-резолв с бюджетом времени). |

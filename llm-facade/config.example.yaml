@@ -1,0 +1,36 @@
+# Пример конфига хост-фасада DSH-провайдеров для Karaoke.
+# БЕЗ секретов: token — placeholder, владелец задаёт значение в /etc/llm-facade/config.yaml
+# (копия этого файла, права 600) или в /etc/llm-facade.env (LLM_FACADE_TOKEN).
+# Прецедент: deploy/admin-ip-allowlist.service / ADR local-0015.
+# Контракт: specs/796-llm-provider-config/contracts/facade-api.md.
+
+# Адрес привязки: bridge-шлюз docker-сети Karaoke (karaokenet).
+# 127.0.0.1 хоста контейнеру недостижим (research-462) — bind ТОЛЬКО на bridge-адрес.
+# Факт приёмки (лид, 2026-12-26): интерфейс br-1a4da22e080c (172.18.0.1/16) существует;
+# порт 8096 свободен (слушаются 4000/4001/4002/40001).
+bindAddress: 172.18.0.1
+port: 8096
+
+# Shared secret заголовка X-Facade-Token (FR-006). В этом файле — placeholder;
+# реальное значение задаёт владелец (файл 600). Значение НЕ коммитится.
+token: <placeholder-владелец-задаёт>
+
+# Пути DSH-конфига и credentials (только чтение; значения ключей не копируются).
+dshConfigPath: ~/.dsh/profiles/web/cordis.patch.yml
+credentialsPath: ~/.dsh/.credentials.yaml
+
+# Таймауты прокси-запросов по умолчанию (мс) — если у провайдера нет своих.
+defaultTimeoutMs: 120000
+
+# Overrides для провайдеров без baseURL/протокола в cordis.patch.yml (каталог pi-ai,
+# research-465 § 1). ШАГ ПРИЁМКИ ВЛАДЕЛЬЦА (INSTALL.md § 4): заполнить baseURL/protocol
+# из каталога pi-ai; ДО заполнения соответствующие провайдеры честно отдают
+# 501 «протокол не поддерживается» — НЕ молчный fallback.
+providerOverrides:
+  minimax:
+    protocol: anthropic
+    baseURL: https://api.minimax.io/anthropic
+  opencode-go:
+    # protocol/baseURL — из каталога pi-ai (installed provider); заполнить при приёмке:
+    # protocol: <из каталога>
+    # baseURL: <из каталога>

@@ -152,7 +152,7 @@ Telegram Bot API имеет жёсткий rate-limit (1 запрос/сек н�
 
 - `karaoke-app/.../services/Vk*.kt` (7 файлов)
 - `karaoke-app/.../services/Telegram*.kt` (7 файлов)
-- `karaoke-app/.../services/LmStudioService.kt`
+- `karaoke-app/.../services/LlmChatService.kt`
 - `karaoke-app/.../services/WhisperAsrService.kt`
 - `karaoke-app/.../services/AlignmentServiceClient.kt`
 - `karaoke-app/.../services/GeoIpService.kt`

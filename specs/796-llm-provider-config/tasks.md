@@ -249,11 +249,11 @@ fallback до миграции (FR-007, FR-008, SC-005, SC-006, решения 4
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T024 [P] Per-feature документ `knowledge/product/features/llm-provider-config.md`
+- [X] T024 [P] Per-feature документ `knowledge/product/features/llm-provider-config.md`
       (FR-009/R-32, Constitution VI): описание фичи, «Пресет DSH», резолв-цепочка, фасад,
       fallback; KDoc публичных API (`LlmChatService`, `/api/llm/providers`, эндпоинты фасада) —
       `@see` на этот документ (CI-гейт FR-006)
-- [ ] T025 [P] Knowledge SSoT-обновления: `knowledge/domains/integration/domain.md` (глоссарий
+- [X] T025 [P] Knowledge SSoT-обновления: `knowledge/domains/integration/domain.md` (глоссарий
       «Пресет DSH» — уже в worktree; добавить строки LlmChatService/фасад по
       `.ssot-map.yml`-impact); `knowledge/domains/integration/components/external-api-clients.md`
       (каталог клиентов: LmStudioService → LlmChatService, фасад); прогнать

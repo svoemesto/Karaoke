@@ -34,8 +34,11 @@ import com.svoemesto.karaokeapp.textfiledictionary.SyncIdsDictionary
 import com.svoemesto.karaokeapp.textfiledictionary.TextFileDictionary
 import com.svoemesto.karaokeapp.textfilehistory.SongsHistory
 import jakarta.servlet.http.HttpServletResponse
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.springframework.core.io.FileSystemResource
 import org.springframework.core.io.Resource
 import org.springframework.http.HttpHeaders
@@ -57,6 +60,7 @@ import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import java.security.KeyStore
 import java.security.KeyStoreException
@@ -6895,6 +6899,95 @@ class ApiController(
     @ResponseBody
     fun getProperties(): Map<String, Any> = mapOf("properties" to KaraokeProperties.getDTOs())
 
+    /**
+     * Список провайдеров DSH для секции «LLM» админки (specs/796-llm-provider-config,
+     * KARAOKE-467; contracts/backend-api.md § 2). Фасад запрашивается НАЖИВУ (stateless,
+     * БЕЗ кеша — FR-013): недоступность фасада — штатный сценарий ручного fallback,
+     * эндпоинт всегда отвечает 200. Значения ключей провайдеров не возвращаются
+     * (FR-004/SC-003: фасад отдаёт только keyConfigured-флаг). Сбой фасада попадает
+     * в журнал бэкенда (SC-005: инциденты диагностируемы).
+     *
+     * @see knowledge/product/features/llm-provider-config.md
+     */
+    @GetMapping("/llm/providers")
+    @ResponseBody
+    fun getLlmProviders(): Map<String, Any?> {
+        val facadeUrl = KaraokeProperties.getString("llmFacadeUrl").trim()
+        val facadeToken = KaraokeProperties.getString("llmFacadeToken")
+
+        var providers: List<Map<String, Any?>> = emptyList()
+        var facadeError: String? = null
+        if (facadeUrl.isEmpty()) {
+            facadeError = "фасад не настроен:llmFacadeUrl пуст — пресет DSH недоступен, работает ручной fallback (lmStudioUrl)"
+        } else {
+            try {
+                val client =
+                    OkHttpClient
+                        .Builder()
+                        .connectTimeout(5, TimeUnit.SECONDS)
+                        .readTimeout(5, TimeUnit.SECONDS)
+                        .callTimeout(5, TimeUnit.SECONDS)
+                        .build()
+                val requestBuilder = Request.Builder().url(facadeUrl.trimEnd('/') + "/models")
+                if (facadeToken.isNotBlank()) {
+                    requestBuilder.addHeader("X-Facade-Token", facadeToken)
+                }
+                val bodyString =
+                    client.newCall(requestBuilder.build()).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            throw IllegalStateException("фасад ответил HTTP ${response.code}")
+                        }
+                        response.body?.string() ?: throw IllegalStateException("пустое тело ответа фасада")
+                    }
+                val parsed = lenientJson.decodeFromString(LlmFacadeModelsResponseDto.serializer(), bodyString)
+                providers =
+                    parsed.providers.map { p ->
+                        mapOf(
+                            "key" to p.key,
+                            "displayName" to p.displayName,
+                            "protocol" to p.protocol,
+                            "baseURL" to p.baseURL,
+                            "keyConfigured" to p.keyConfigured,
+                            "models" to
+                                p.models.map { m ->
+                                    mapOf(
+                                        "id" to m.id,
+                                        "name" to m.name,
+                                        "contextWindow" to m.contextWindow,
+                                        "maxTokens" to m.maxTokens,
+                                        "input" to m.input,
+                                    )
+                                },
+                        )
+                    }
+            } catch (e: Exception) {
+                facadeError = "фасад недоступен: ${e.message ?: e.javaClass.simpleName}"
+                log.warn("LLM-фасад недоступен ({}): {}", facadeUrl, facadeError)
+            }
+        }
+
+        val current: Map<String, Any?> =
+            mapOf(
+                "llmProvider" to KaraokeProperties.getString("llmProvider"),
+                "llmModel" to KaraokeProperties.getString("llmModel"),
+            )
+        val fallbackConfigured = KaraokeProperties.getString("lmStudioUrl").isNotBlank()
+
+        val facadePayload: Map<String, Any?> =
+            mapOf(
+                "available" to (facadeError == null),
+                "providers" to providers,
+                "error" to facadeError,
+            )
+        val response: Map<String, Any?> =
+            mapOf(
+                "facade" to facadePayload,
+                "current" to current,
+                "fallbackConfigured" to fallbackConfigured,
+            )
+        return response
+    }
+
     // specs/316-search-timeout-configurable (R-008, FR-002/FR-004): read/write таймаута
     // для UI-диалога. Значение живёт в KaraokeProperties (backend), НЕ в web-storage.
     @GetMapping("/lyrics-search-timeout")
@@ -9423,3 +9516,31 @@ class ApiController(
         zip.closeEntry()
     }
 }
+
+// DTO ответа хост-фасада GET /models (specs/796-llm-provider-config,
+// contracts/facade-api.md § 1; contracts/backend-api.md § 2). Значения ключей
+// провайдеров в форме отсутствуют по построению — только keyConfigured-флаг
+// (FR-004/SC-003).
+@Serializable
+data class LlmFacadeModelDto(
+    val id: String = "",
+    val name: String? = null,
+    val contextWindow: Long? = null,
+    val maxTokens: Long? = null,
+    val input: List<String>? = null,
+)
+
+@Serializable
+data class LlmFacadeProviderDto(
+    val key: String = "",
+    val displayName: String = "",
+    val protocol: String = "unknown",
+    val baseURL: String? = null,
+    val keyConfigured: Boolean = false,
+    val models: List<LlmFacadeModelDto> = emptyList(),
+)
+
+@Serializable
+data class LlmFacadeModelsResponseDto(
+    val providers: List<LlmFacadeProviderDto> = emptyList(),
+)

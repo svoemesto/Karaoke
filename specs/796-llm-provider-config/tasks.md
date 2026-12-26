@@ -149,7 +149,7 @@ TDD там, где tasks требуют (тесты пишутся ДО реал
 
 ### Implementation
 
-- [ ] T015 [P] [US1] Эндпоинт `GET /api/llm/providers` в
+- [X] T015 [P] [US1] Эндпоинт `GET /api/llm/providers` в
       `karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/controllers/ApiController.kt`
       (рядом с `/api/properties/*`, ~строка 6894): запрос к фасаду (`llmFacadeUrl` + `/models`,
       заголовок `X-Facade-Token` из `llmFacadeToken`, таймаут 5000 мс); ответ — форма
@@ -157,7 +157,7 @@ TDD там, где tasks требуют (тесты пишутся ДО реал
       `fallbackConfigured`); всегда 200 (недоступность фасада — штатный fallback-сценарий);
       stateless, БЕЗ кеша (FR-013); диагностика недоступности — в журнал бэкенда (SC-005);
       значения ключей не возвращаются (FR-004/SC-003); KDoc + `@see` per-feature документ
-- [ ] T016 [P] [US1] Компонент `webvue3/src/components/Properties/LlmSection.vue`: статус фасада
+- [X] T016 [P] [US1] Компонент `webvue3/src/components/Properties/LlmSection.vue`: статус фасада
       (доступен/недоступен + сообщение); два уровня выбора (решение 463 Q5): select «Провайдер»
       (displayName или key) → select «Модель» (models[].id, подпись name); предупреждение при
       `keyConfigured=false` («ключ провайдера не настроен в DSH», выбор не блокируется);
@@ -165,7 +165,7 @@ TDD там, где tasks требуют (тесты пишутся ДО реал
       `POST /api/properties/setproperty` (`llmProvider`, `llmModel`) — штатный API (FR-010);
       ошибки сохранения — штатные сообщения с явной причиной (BR-245-паттерн); ключи не
       отображаются; `llmFacadeToken` — только факт «задан/не задан» (contracts/ui-contract.md)
-- [ ] T017 [US1] Подключить `LlmSection.vue` в `webvue3/src/views/PropertiesView.vue` (карточка
+- [X] T017 [US1] Подключить `LlmSection.vue` в `webvue3/src/views/PropertiesView.vue` (карточка
       рядом с `PropertiesTable` — решение 463 Q1, отдельный роут НЕ создаётся)
 
 **Checkpoint**: US1 функциональна и тестируема независимо (MVP)

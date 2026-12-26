@@ -54,7 +54,7 @@
 ### Wayfinder-указатели (первичные источники решений)
 
 - Карта: [KARAOKE-461](https://tracker.sm-karaoke.ru/svoemesto/browse/KARAOKE-461) — все решения владельца (1a/2a/3a/4a/5a, поправка, Q1–Q5 по UI, Q1–Q5 по фасаду).
-- Research-отчёты: [research-462-dsh-llm-config.md](../../.scratch/karaoke/research-462-dsh-llm-config.md), [research-464-dsh-config-access.md](../../.scratch/karaoke/research-464-dsh-config-access.md), [research-465-dsh-native-models-proxy.md](../../.scratch/karaoke/research-465-dsh-native-models-proxy.md).
+- Research-отчёты (локальные артефакты `.scratch/karaoke/`, не в репозитории — ссылки не ставятся, AGENTS.md § «Каталог .scratch/karaoke/»): `research-462-dsh-llm-config.md`, `research-464-dsh-config-access.md`, `research-465-dsh-native-models-proxy.md`.
 
 ## User Scenarios & Testing *(mandatory)*
 

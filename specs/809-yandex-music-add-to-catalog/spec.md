@@ -12,6 +12,20 @@
 `.songtext` и не искать текст в интернете при импорте, а также кнопки
 «Добавить в базу» и «Скачать и добавить в базу».
 
+## OpenProject Tracking
+
+**Issue ID**: KARAOKE-480
+
+**Title**: Добавление скачанного Яндекс-альбома в каталог (follow-up спек 800/805)
+
+### Workflow
+
+| Шаг | Команда |
+|---|---|
+| Claim | `./tools/tracker.sh claim-issue KARAOKE-480` |
+| Report | `./tools/tracker.sh add-comment KARAOKE-480 --file specs/809-yandex-music-add-to-catalog/report.md` |
+| Review | `./tools/tracker.sh mark-review KARAOKE-480` |
+
 ## Knowledge References
 
 ### Pre-flight log

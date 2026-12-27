@@ -283,7 +283,7 @@ class YandexMusicApiClientTest {
                     assertTrue(query.contains("sign="), query)
                     respond(ex, 200, """{"result":{"downloadUrl":"${fake.base}/lyric.txt"}}""")
                 }
-                "/lyric.txt" -> respond(ex, 200, "Первая строка\nВторая строка")
+                "/lyric.txt" -> respond(ex, 200, "\uFEFFПервая строка\nВторая строка")
                 else -> respond(ex, 404, "{}")
             }
         }

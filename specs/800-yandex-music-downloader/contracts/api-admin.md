@@ -116,6 +116,8 @@
 }
 ```
 - `downloadState` ∈ `idle | active | downloaded | error`.
+- Список `albums` упорядочен по `year` по убыванию, внутри одного года — по
+  `albumId` по убыванию.
 - Альбомы, входящие в `direct-albums`, но не `music`, в `albums` можно не включать
   (или включать с `metaType` и без кнопки; канон — фильтровать `metaType=music`).
 - **400** неверный id; **404** автор не найден/не участвует; **503** metadata API

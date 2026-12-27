@@ -563,7 +563,7 @@ class YandexMusicAlbumService(
         val knownNow = YandexMusicKnownAlbum.listByAuthor(author.id, database, storageService, storageApiClient).associateBy { it.albumId }
         val activeByAlbum = findActiveProcessIdsByAlbum(music.map { it.id })
         val items =
-            music.map { album ->
+            music.sortedWith(ALBUM_LIST_ORDER).map { album ->
                 val known = knownNow[album.id]
                 val counts = YandexMusicTrack.countByAlbum(album.id, database)
                 val activeId = activeByAlbum[album.id] ?: processIdsByAlbum[album.id]
@@ -782,6 +782,11 @@ class YandexMusicAlbumService(
                 .thenBy { it.releaseDate ?: "" }
                 .thenBy { it.id }
                 .reversed()
+
+        /** Порядок списка найденных альбомов: год по убыванию, внутри года — id по убыванию. */
+        val ALBUM_LIST_ORDER: Comparator<YandexMusicAlbum> =
+            compareByDescending<YandexMusicAlbum> { it.year }
+                .thenByDescending { it.id }
 
         /**
          * Извлечь точный числовой `albumId` из JSON `process_args`.

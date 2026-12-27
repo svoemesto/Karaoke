@@ -40,6 +40,14 @@
             <td>
               <button class="ym-btn" :disabled="busy" @click="openTracks(album)">Треки</button>
               <button
+                v-if="!album.localAlbumId && album.downloadedTracks > 0"
+                class="ym-btn"
+                :disabled="busy"
+                @click="addToCatalog(album)"
+              >
+                Добавить в базу
+              </button>
+              <button
                 v-if="album.localAlbumId"
                 class="ym-btn ym-btn-secondary"
                 :disabled="busy"
@@ -248,6 +256,16 @@ export default {
     },
     unlinkAlbum(album) {
       this.$store.dispatch('ymUnlinkAlbum', { authorId: album.authorId, albumId: album.albumId })
+    },
+    addToCatalog(album) {
+      this.$store
+        .dispatch('ymAddAlbumToCatalog', {
+          albumId: album.albumId,
+          authorId: album.authorId || null,
+        })
+        .then((result) => {
+          if (result) this.reload()
+        })
     },
     openTracks(album) {
       this.trackLinkTarget = null

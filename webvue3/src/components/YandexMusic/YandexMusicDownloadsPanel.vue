@@ -16,6 +16,7 @@
           <th>Пропущено</th>
           <th>Ошибок</th>
           <th>Последняя ошибка</th>
+          <th />
         </tr>
       </thead>
       <tbody>
@@ -32,6 +33,17 @@
           <td>{{ item.skipped }}</td>
           <td>{{ item.failed }}</td>
           <td class="ym-error-cell">{{ item.lastError }}</td>
+          <td>
+            <template v-if="item.localAlbumId">в базе #{{ item.localAlbumId }}</template>
+            <button
+              v-else-if="item.downloaded > 0"
+              class="ym-btn"
+              :disabled="busy"
+              @click="addToCatalog(item)"
+            >
+              Добавить в базу
+            </button>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -110,6 +122,12 @@ export default {
         default:
           return 'нет загрузок'
       }
+    },
+    addToCatalog(item) {
+      this.$store.dispatch('ymAddAlbumToCatalog', {
+        albumId: item.albumId,
+        authorId: item.authorId || null,
+      })
     },
   },
 }

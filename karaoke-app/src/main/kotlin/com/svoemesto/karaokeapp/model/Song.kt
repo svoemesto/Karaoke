@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.svoemesto.karaokeapp.*
 import com.svoemesto.karaokeapp.mlt.MltProp
 import com.svoemesto.karaokeapp.services.*
+import com.svoemesto.karaokeapp.services.yandexmusic.YandexMusicConfig
 import com.svoemesto.karaokeapp.textfiledictionary.SyncIdsDictionary
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -9857,6 +9858,45 @@ class Song(
         }
 
         /**
+         * Найти текст песни в файле `<имя>.songtext` рядом с аудиофайлом.
+         *
+         * Проверяются сырое и санитизированное имя: импорт мог переименовать аудиофайл,
+         * а файл текста остался под исходным именем. Пустой/нечитаемый файл игнорируется.
+         */
+        fun readSongtextSidecar(
+            rootFolder: String,
+            rawBaseName: String,
+            sanitizedBaseName: String,
+        ): String? {
+            val names = listOf(rawBaseName, sanitizedBaseName).filter { it.isNotBlank() }.distinct()
+            for (base in names) {
+                val file = File(rootFolder, "$base.${YandexMusicConfig.SONGTEXT_EXTENSION}")
+                if (!file.isFile) continue
+                val text =
+                    try {
+                        file.readText(Charsets.UTF_8).trim()
+                    } catch (_: Exception) {
+                        continue
+                    }
+                if (text.isNotBlank()) return text
+            }
+            return null
+        }
+
+        /** Переименовать sidecar текста вслед за переименованным аудиофайлом. */
+        fun renameSongtextSidecar(
+            rootFolder: String,
+            fromBaseName: String,
+            toBaseName: String,
+        ) {
+            if (fromBaseName == toBaseName) return
+            val from = File(rootFolder, "$fromBaseName.${YandexMusicConfig.SONGTEXT_EXTENSION}")
+            val to = File(rootFolder, "$toBaseName.${YandexMusicConfig.SONGTEXT_EXTENSION}")
+            if (!from.isFile || to.exists()) return
+            runCatching { from.renameTo(to) }
+        }
+
+        /**
          * Импортирует flac/mp3/m4a-файлы из [startFolder] (рекурсивно, включая подпапки) как новые
          * песни, распознавая автора/альбом/год/номер/название из пути по имени файла и родительской
          * папки-альбома. Для каждой добавленной песни сразу ставит в очередь KEY_BPM_FROM_FILE
@@ -9958,6 +9998,9 @@ class Song(
                                 // на диске, и последующая обработка/Demucs не находит файл).
                                 runCommand(listOf("mv", pathToFile, "$rootFolder/$fileName.flac"))
                             }
+                            if (fileName != rawFileName) {
+                                renameSongtextSidecar(rootFolder, rawFileName, fileName)
+                            }
                             val song = Song(database)
                             song.fileName = fileName
                             song.rootFolder = rootFolder
@@ -9966,6 +10009,11 @@ class Song(
                             song.fields[SongField.ALBUM] = albumStr
                             song.fields[SongField.TRACK] = numberStr
                             song.fields[SongField.AUTHOR] = authorStr
+                            val sidecarText = readSongtextSidecar(rootFolder, rawFileName, sanitizedBaseFileName)
+                            if (sidecarText != null) {
+                                song.sourceText = sidecarText
+                                song.fields[SongField.ID_STATUS] = "1"
+                            }
                             // specs/011-album-song-rename: находим/создаём Author+Album по тем же
                             // author/year/album, что распарсили из пути, и сразу проставляем albumId
                             // — иначе песня из импорта остаётся без связи с альбомом до ручного

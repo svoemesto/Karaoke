@@ -113,6 +113,7 @@ data class YandexMusicSettingsRequest(
 data class YandexMusicResolveDownloadRequest(
     val ref: String? = null,
     val authorId: Long? = null,
+    val addToCatalog: Boolean = false,
 )
 
 /**

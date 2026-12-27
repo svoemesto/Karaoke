@@ -158,6 +158,55 @@ class YandexMusicApiClient(
     }
 
     /**
+     * Получить текст трека из Яндекс.Музыки (если он есть).
+     *
+     * Запрос подписывается Android-ключом и требует заголовок клиента
+     * [YandexMusicConfig.ANDROID_CLIENT]; ответ содержит ссылку на текстовый файл.
+     * Отсутствие текста (404/пустой ответ) — `null`, а не ошибка.
+     *
+     * @throws YandexMusicApiException AUTH_REQUIRED при 401.
+     */
+    fun fetchTrackLyrics(
+        token: String,
+        trackId: Long,
+    ): String? {
+        val ts = nowSeconds()
+        val sign = YandexMusicSigner.signLyricsRequest(trackId, ts)
+        val url = "$metadataBaseUrl/tracks/$trackId/lyrics?format=TEXT&timeStamp=$ts&sign=${enc(sign)}"
+        val request =
+            HttpRequest
+                .newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofMillis(YandexMusicConfig.READ_TIMEOUT_MS))
+                .header("Authorization", "OAuth $token")
+                .header("X-Yandex-Music-Client", YandexMusicConfig.ANDROID_CLIENT)
+                .header("User-Agent", YandexMusicConfig.USER_AGENT)
+                .GET()
+                .build()
+        val response = sendWithRetry(request)
+        if (response.statusCode() == 401) {
+            throw YandexMusicApiException(YandexMusicErrorKind.AUTH_REQUIRED, "Текст трека $trackId: требуется переавторизация")
+        }
+        if (response.statusCode() == 404) return null
+        if (response.statusCode() !in 200..299) return null
+        val body = parse(response.body())
+        val downloadUrl = body.path("result").path("downloadUrl").asText("")
+        if (downloadUrl.isBlank()) return null
+        val fileRequest =
+            HttpRequest
+                .newBuilder()
+                .uri(URI.create(downloadUrl))
+                .timeout(Duration.ofMillis(YandexMusicConfig.MEDIA_READ_TIMEOUT_MS))
+                .header("User-Agent", YandexMusicConfig.USER_AGENT)
+                .GET()
+                .build()
+        val fileResponse = httpClient.send(fileRequest, HttpResponse.BodyHandlers.ofByteArray())
+        if (fileResponse.statusCode() !in 200..299) return null
+        val text = String(fileResponse.body(), StandardCharsets.UTF_8).trim()
+        return text.ifBlank { null }
+    }
+
+    /**
      * Скачать медиафайл по предподписанному URL (без Authorization).
      *
      * 429/5xx/сеть — ограниченные повторы с backoff; 403/404/410 — истёкшая ссылка

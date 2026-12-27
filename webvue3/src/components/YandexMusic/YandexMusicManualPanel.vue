@@ -40,13 +40,29 @@
               <span v-if="album.processId"> · задача #{{ album.processId }}</span>
             </td>
             <td>
-              <button
-                class="ym-btn"
-                :disabled="busy || !!album.localAlbumId"
-                @click="downloadAlbum(album)"
-              >
-                {{ album.localAlbumId ? 'Есть в базе' : 'Скачать' }}
-              </button>
+              <template v-if="album.localAlbumId">
+                <button class="ym-btn" disabled>Есть в базе #{{ album.localAlbumId }}</button>
+              </template>
+              <template v-else>
+                <button class="ym-btn" :disabled="busy" @click="downloadAlbum(album, false)">
+                  Скачать
+                </button>
+                <button
+                  v-if="isDownloaded(album)"
+                  class="ym-btn"
+                  :disabled="busy"
+                  @click="addToCatalog(album)"
+                >
+                  Добавить в базу
+                </button>
+                <button
+                  class="ym-btn ym-btn-secondary"
+                  :disabled="busy"
+                  @click="downloadAlbum(album, true)"
+                >
+                  Скачать и добавить в базу
+                </button>
+              </template>
             </td>
           </tr>
         </tbody>
@@ -66,6 +82,10 @@
       <button class="ym-btn" :disabled="busy || !albumRef" @click="resolveDownload">
         Скачать по id/ссылке
       </button>
+      <label>
+        <input v-model="resolveAddToCatalog" type="checkbox" :disabled="busy" />
+        добавить в базу
+      </label>
     </div>
     <div class="ym-hint">
       Ретро-альбомы скачиваются вручную. Альбом без музыкальных треков задачу не создаёт.
@@ -85,6 +105,7 @@ export default {
     return {
       selectedAuthorId: '',
       albumRef: '',
+      resolveAddToCatalog: false,
     }
   },
   computed: {
@@ -107,13 +128,24 @@ export default {
       if (!id) return
       this.$store.dispatch('checkYmAuthor', id)
     },
-    downloadAlbum(album) {
+    downloadAlbum(album, addToCatalog) {
       const authorId = Number(this.selectedAuthorId) || null
-      this.$store.dispatch('ymDownloadAlbum', { albumId: album.albumId, authorId })
+      this.$store.dispatch('ymDownloadAlbum', { albumId: album.albumId, authorId, addToCatalog })
+    },
+    addToCatalog(album) {
+      const authorId = Number(this.selectedAuthorId) || null
+      this.$store.dispatch('ymAddAlbumToCatalog', { albumId: album.albumId, authorId })
+    },
+    isDownloaded(album) {
+      return album.downloadState === 'downloaded'
     },
     resolveDownload() {
       const authorId = Number(this.selectedAuthorId) || null
-      this.$store.dispatch('ymResolveDownload', { ref: this.albumRef, authorId })
+      this.$store.dispatch('ymResolveDownload', {
+        ref: this.albumRef,
+        authorId,
+        addToCatalog: this.resolveAddToCatalog,
+      })
     },
     downloadStateText(state) {
       switch (state) {
@@ -168,6 +200,10 @@ export default {
 }
 .ym-btn:disabled {
   opacity: 0.6;
+}
+.ym-btn-secondary {
+  background: #fff;
+  color: #0d6efd;
 }
 .ym-hint {
   color: #6c757d;

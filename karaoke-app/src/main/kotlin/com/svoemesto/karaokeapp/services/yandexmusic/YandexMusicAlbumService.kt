@@ -161,6 +161,7 @@ class YandexMusicAlbumService(
         album: YandexMusicAlbum,
         authorId: Long,
         authorName: String,
+        addToCatalog: Boolean = false,
     ): ManualEnqueueResult {
         val connection =
             database.getConnection()
@@ -197,7 +198,14 @@ class YandexMusicAlbumService(
                 if (activeId != null) {
                     "active" to activeId
                 } else {
-                    val id = enqueueAlbum(connection, album, authorId, authorName.ifBlank { album.artists.firstOrNull()?.name ?: "Unknown" })
+                    val id =
+                        enqueueAlbum(
+                            connection = connection,
+                            album = album,
+                            authorId = authorId,
+                            authorName = authorName.ifBlank { album.artists.firstOrNull()?.name ?: "Unknown" },
+                            addToCatalog = addToCatalog,
+                        )
                     if (id != null) "queued" to id else "error" to null
                 }
             connection.commit()
@@ -655,6 +663,7 @@ class YandexMusicAlbumService(
         album: YandexMusicAlbum,
         authorId: Long,
         authorName: String,
+        addToCatalog: Boolean = false,
     ): Long? {
         val lane = selectLane(connection)
         val process = KaraokeProcess(database)
@@ -667,15 +676,13 @@ class YandexMusicAlbumService(
         process.threadId = lane
         process.prioritet = 1
         process.description = "Скачивание альбома ${album.id}"
-        process.args =
-            listOf(
-                listOf(
-                    "runFunctionWithArgs",
-                    "yandexMusicDownload",
-                    "albumId=${album.id}",
-                    "authorId=$authorId",
-                ),
-            )
+        val args = mutableListOf<String>()
+        args.add("runFunctionWithArgs")
+        args.add("yandexMusicDownload")
+        args.add("albumId=${album.id}")
+        args.add("authorId=$authorId")
+        if (addToCatalog) args.add("addToCatalog=true")
+        process.args = listOf(args)
         return try {
             KaraokeProcess.createChain(listOf(process))
         } catch (e: Exception) {

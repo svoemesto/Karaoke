@@ -49,4 +49,14 @@ class YandexMusicSigningTest {
         assertEquals("Yandex-Music-API", YandexMusicConfig.USER_AGENT)
         assertTrue(YandexMusicConfig.LOSSLESS_SUCCESS_CODECS.containsAll(setOf("flac", "flac-mp4")))
     }
+
+    @Test
+    fun `подпись текста детерминирована и сохраняет padding`() {
+        val a = YandexMusicSigner.signLyricsRequest(53404L, 1700000000L, signKey = "test-key")
+        val b = YandexMusicSigner.signLyricsRequest(53404L, 1700000000L, signKey = "test-key")
+        assertEquals(a, b)
+        assertEquals(0, a.length % 4, "base64 должен быть с padding")
+        assertTrue(a.endsWith("=") || a.length % 4 == 0)
+        assertTrue(YandexMusicSigner.signLyricsRequest(53404L, 1700000000L, signKey = "other-key") != a)
+    }
 }

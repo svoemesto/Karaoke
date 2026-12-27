@@ -29,6 +29,11 @@ object YandexMusicConfig {
     /** Десктопный клиентский заголовок и ключ подписи (research-470/473). */
     const val DESKTOP_CLIENT: String = "YandexMusicDesktopAppWindows/5.95.0"
     const val DESKTOP_SIGN_KEY: String = "kzqU4XhfCaY6B6JTHODeq5"
+
+    /** Android-клиент и ключ подписи для запроса текста трека. */
+    const val ANDROID_CLIENT: String = "YandexMusicAndroid/24023621"
+    const val LYRICS_SIGN_KEY: String = "p93jhgh689SBReK6ghtw62"
+
     const val USER_AGENT: String = "Yandex-Music-API"
 
     /** Публичный OAuth client id Яндекс.Музыки (без секрета). */
@@ -54,6 +59,9 @@ object YandexMusicConfig {
 
     /** Файл обложки в папке альбома. */
     const val COVER_FILE_NAME: String = "cover.jpg"
+
+    /** Расширение файла текста песни рядом с аудиофайлом. */
+    const val SONGTEXT_EXTENSION: String = "songtext"
 
     /** HTTP-таймауты (connect/read) для клиента Яндекс.Музыки. */
     const val CONNECT_TIMEOUT_MS: Long = 10_000

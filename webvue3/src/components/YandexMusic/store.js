@@ -226,10 +226,13 @@ export default {
         commit('setYmBusy', false)
       }
     },
-    async ymDownloadAlbum({ commit, dispatch }, { albumId, authorId }) {
+    async ymDownloadAlbum({ commit, dispatch }, { albumId, authorId, addToCatalog = false }) {
       commit('setYmError', null)
       try {
-        const query = authorId ? `?authorId=${encodeURIComponent(authorId)}` : ''
+        const params = new URLSearchParams()
+        if (authorId) params.set('authorId', String(authorId))
+        if (addToCatalog) params.set('addToCatalog', 'true')
+        const query = params.toString() ? `?${params.toString()}` : ''
         const data = await promisedXMLHttpRequest({
           method: 'POST',
           url: `/api/yandex-music/albums/${albumId}/download${query}`,
@@ -239,7 +242,12 @@ export default {
         if (parsed.status === 'no_music_tracks') {
           commit('setYmNotice', parsed.message || 'В альбоме нет музыкальных треков')
         } else {
-          commit('setYmNotice', `Задача #${parsed.processId} поставлена (${parsed.status})`)
+          commit(
+            'setYmNotice',
+            addToCatalog
+              ? `Задача #${parsed.processId} поставлена: скачать и добавить в базу (${parsed.status})`
+              : `Задача #${parsed.processId} поставлена (${parsed.status})`,
+          )
         }
         await dispatch('loadYmDownloads')
         await dispatch('loadYmState')
@@ -250,13 +258,39 @@ export default {
         return null
       }
     },
-    async ymResolveDownload({ commit, dispatch }, { ref, authorId }) {
+    async ymAddAlbumToCatalog({ commit, dispatch }, { albumId, authorId }) {
+      commit('setYmBusy', true)
+      commit('setYmError', null)
+      try {
+        const params = new URLSearchParams()
+        if (authorId) params.set('authorId', String(authorId))
+        const query = params.toString() ? `?${params.toString()}` : ''
+        const data = await promisedXMLHttpRequest({
+          method: 'POST',
+          url: `/api/yandex-music/albums/${albumId}/add-to-catalog${query}`,
+          body: {},
+          timeout: 300000,
+        })
+        const parsed = JSON.parse(data)
+        commit('setYmNotice', parsed.message || `Альбом ${albumId} добавлен в базу`)
+        await dispatch('loadYmDownloads')
+        await dispatch('loadYmState')
+        return parsed
+      } catch (e) {
+        const msg = e.responseBody ? e.responseBody : e.message || e
+        commit('setYmError', `Не удалось добавить альбом в базу: ${msg}`)
+        return null
+      } finally {
+        commit('setYmBusy', false)
+      }
+    },
+    async ymResolveDownload({ commit, dispatch }, { ref, authorId, addToCatalog = false }) {
       commit('setYmError', null)
       try {
         const data = await promisedXMLHttpRequest({
           method: 'POST',
           url: '/api/yandex-music/albums/resolve-download',
-          body: { ref, authorId: authorId || null },
+          body: { ref, authorId: authorId || null, addToCatalog: !!addToCatalog },
         })
         const parsed = JSON.parse(data)
         if (parsed.status === 'no_music_tracks') {

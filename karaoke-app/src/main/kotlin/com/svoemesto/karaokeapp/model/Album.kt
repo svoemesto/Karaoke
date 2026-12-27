@@ -830,8 +830,21 @@ class Album(
             // FR-008: ровно один кандидат (включая LogoAlbum.png / LogoAlbum.preview.png как обычные
             // графические файлы — см. Clarifications Q3).
             if (candidates.size != 1) return false
+            return applyAlbumCoverFromFile(rootFolder, candidates.first(), song)
+        }
 
-            val sourceFile = candidates.first()
+        /**
+         * Применить обложку альбома из конкретного графического файла: обрезка по короткой
+         * стороне до 1:1, масштаб до 400×400, сохранение `LogoAlbum.png` и запись `Pictures`.
+         */
+        fun applyAlbumCoverFromFile(
+            rootFolder: String,
+            sourceFile: File,
+            song: Song,
+        ): Boolean {
+            if (!sourceFile.isFile) return false
+            val rootDir = File(rootFolder)
+            if (!rootDir.isDirectory) return false
             val targetPath = "$rootFolder/LogoAlbum.png"
 
             val sourceBytes =

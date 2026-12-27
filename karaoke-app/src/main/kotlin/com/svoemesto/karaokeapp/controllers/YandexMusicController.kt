@@ -146,6 +146,7 @@ class YandexMusicController {
     fun downloadAlbum(
         @PathVariable albumId: Long,
         @RequestParam(required = false) authorId: Long?,
+        @RequestParam(required = false) addToCatalog: Boolean?,
     ): ResponseEntity<Any> {
         if (albumId <= 0) return error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Некорректный albumId")
         val tokenError =
@@ -154,7 +155,7 @@ class YandexMusicController {
                 "TOKEN_REQUIRED",
                 tokenProvider.currentState().let { "${it.message}. ${it.instruction}" },
             )
-        return downloadByAlbumId(albumId, authorId)
+        return downloadByAlbumId(albumId, authorId, addToCatalog == true)
     }
 
     @PostMapping("/albums/resolve-download")
@@ -170,8 +171,41 @@ class YandexMusicController {
                 "TOKEN_REQUIRED",
                 tokenProvider.currentState().let { "${it.message}. ${it.instruction}" },
             )
-        return downloadByAlbumId(albumId, req.authorId)
+        return downloadByAlbumId(albumId, req.authorId, req.addToCatalog)
     }
+
+    /** Добавить загруженный альбом в каталог (создать альбом/песни и привязать). */
+    @PostMapping("/albums/{albumId}/add-to-catalog")
+    fun addAlbumToCatalog(
+        @PathVariable albumId: Long,
+        @RequestParam(required = false) authorId: Long?,
+    ): ResponseEntity<Any> =
+        try {
+            val result = YandexMusicRuntime.catalogImportService.addAlbumToCatalog(albumId, authorId)
+            when (result.status) {
+                "added", "already_in_catalog" ->
+                    ok(
+                        mapOf(
+                            "status" to result.status,
+                            "albumId" to albumId,
+                            "localAlbumId" to result.localAlbumId,
+                            "message" to result.message,
+                            "addedSongs" to result.addedSongs,
+                            "linkedTracks" to result.linkedTracks,
+                            "lyricsAvailable" to result.lyricsAvailable,
+                            "coverAssigned" to result.coverAssigned,
+                        ),
+                    )
+                "not_downloaded" -> error(HttpStatus.CONFLICT, "NOT_DOWNLOADED", result.message)
+                else -> error(HttpStatus.CONFLICT, "ADD_TO_CATALOG_FAILED", result.message)
+            }
+        } catch (e: Exception) {
+            error(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "ADD_TO_CATALOG_FAILED",
+                "Не удалось добавить альбом в базу: ${e.message ?: e.javaClass.simpleName}",
+            )
+        }
 
     @GetMapping("/downloads")
     fun downloads(
@@ -340,6 +374,7 @@ class YandexMusicController {
     private fun downloadByAlbumId(
         albumId: Long,
         requestedAuthorId: Long?,
+        addToCatalog: Boolean = false,
     ): ResponseEntity<Any> {
         val albumTracks =
             try {
@@ -380,7 +415,7 @@ class YandexMusicController {
         val authorId = author?.id ?: 0L
         val authorName = author?.author ?: album.artists.firstOrNull()?.name ?: ""
         return try {
-            val result = albumService.enqueueManual(album, authorId, authorName)
+            val result = albumService.enqueueManual(album, authorId, authorName, addToCatalog)
             if (result.processId == null) {
                 if (result.status == "already_in_catalog") {
                     error(HttpStatus.CONFLICT, "ALREADY_IN_CATALOG", result.message)

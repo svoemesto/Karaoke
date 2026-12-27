@@ -1,5 +1,6 @@
 package com.svoemesto.karaokeapp.services.yandexmusic
 
+import com.svoemesto.karaokeapp.AppLog
 import com.svoemesto.karaokeapp.HealthReport
 import com.svoemesto.karaokeapp.KaraokeConnection
 import com.svoemesto.karaokeapp.WORKING_DATABASE
@@ -208,6 +209,18 @@ class YandexMusicCatalogImportService(
             val actualAudio = Path.of(localSong.rootFolder, "${localSong.fileName}.flac")
             if (Files.isRegularFile(actualAudio)) {
                 updateTrackFilePath(connection, track.trackId, actualAudio.toString())
+            } else {
+                AppLog.warn(
+                    category = YandexMusicAlbumService.CATEGORY,
+                    code = "YM-CATALOG-001",
+                    event = "yandex_music.catalog.actual_audio_missing",
+                    fields =
+                        mapOf(
+                            "trackId" to track.trackId,
+                            "rootFolder" to localSong.rootFolder,
+                            "fileName" to localSong.fileName,
+                        ),
+                )
             }
         }
         val linkedTracks =
@@ -331,16 +344,36 @@ class YandexMusicCatalogImportService(
         trackId: Long,
         filePath: String,
     ) {
+        val previousAutoCommit = connection.autoCommit
         try {
-            connection
-                .prepareStatement("UPDATE ${YandexMusicTrack.TABLE_NAME} SET file_path = ? WHERE track_id = ?")
-                .use { ps ->
-                    ps.setString(1, filePath)
-                    ps.setLong(2, trackId)
-                    ps.executeUpdate()
-                }
-        } catch (_: Exception) {
-            // Путь в реестре — вспомогательный; ошибка не отменяет добавление в каталог.
+            val updated =
+                connection
+                    .prepareStatement("UPDATE ${YandexMusicTrack.TABLE_NAME} SET file_path = ? WHERE track_id = ?")
+                    .use { ps ->
+                        ps.setString(1, filePath)
+                        ps.setLong(2, trackId)
+                        ps.executeUpdate()
+                    }
+            if (!previousAutoCommit) connection.commit()
+            if (updated == 0) {
+                AppLog.warn(
+                    category = YandexMusicAlbumService.CATEGORY,
+                    code = "YM-CATALOG-002",
+                    event = "yandex_music.catalog.file_path_not_updated",
+                    fields = mapOf("trackId" to trackId),
+                )
+            }
+        } catch (e: Exception) {
+            runCatching { if (!previousAutoCommit) connection.rollback() }
+            AppLog.warn(
+                category = YandexMusicAlbumService.CATEGORY,
+                code = "YM-CATALOG-002",
+                event = "yandex_music.catalog.file_path_update_failed",
+                fields = mapOf("trackId" to trackId),
+                error = e,
+            )
+        } finally {
+            runCatching { connection.autoCommit = previousAutoCommit }
         }
     }
 }

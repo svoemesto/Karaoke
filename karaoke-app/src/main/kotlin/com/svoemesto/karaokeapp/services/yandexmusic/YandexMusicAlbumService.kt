@@ -49,6 +49,7 @@ class YandexMusicAlbumService(
     private val storageService: KaraokeStorageService = KSS_APP,
     private val storageApiClient: StorageApiClient = SAC_APP,
     private val autoDownloadEnabled: () -> Boolean = { KaraokeProperties.getBoolean("yandexMusicAutoDownload") },
+    private val catalogLinkService: YandexMusicCatalogLinkService = YandexMusicCatalogLinkService(database),
 ) {
     /**
      * Результат проверки одного автора (для ручного API и внутренних триггеров).
@@ -121,6 +122,16 @@ class YandexMusicAlbumService(
                 storageApiClient = storageApiClient,
             )
 
+    /** Локальный альбом, уже привязанный к Яндекс-альбому (спека 805). */
+    fun linkedLocalAlbumId(yandexAlbumId: Long): Long? {
+        val connection = database.getConnection() ?: return null
+        return try {
+            readLinkedAlbumId(connection, yandexAlbumId)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** Найти локального автора по `ym_id` (для resolve-download по альбому). */
     fun findAuthorByYmId(ymId: String): com.svoemesto.karaokeapp.model.Author? {
         if (ymId.isBlank()) return null
@@ -170,6 +181,17 @@ class YandexMusicAlbumService(
                 baseline = false,
                 database = database,
             )
+            catalogLinkService.autoLinkAuthorInTransaction(connection, authorId)
+            val linkedAlbumId = readLinkedAlbumId(connection, album.id)
+            if (linkedAlbumId != null) {
+                connection.commit()
+                return ManualEnqueueResult(
+                    albumId = album.id,
+                    processId = null,
+                    status = "already_in_catalog",
+                    message = "Альбом уже есть в базе (локальный альбом #$linkedAlbumId)",
+                )
+            }
             val activeId = findActiveProcessIdForAlbum(connection, album.id)
             val (status, processId) =
                 if (activeId != null) {
@@ -204,6 +226,9 @@ class YandexMusicAlbumService(
             var title: String = "",
             var authorId: Long = 0,
             var year: Int = 0,
+            var localAlbumId: Long? = null,
+            var localAlbumName: String = "",
+            var linkedTracks: Int = 0,
             var status: String = "IDLE",
             var processId: Long? = null,
             var percentage: Double? = null,
@@ -248,7 +273,12 @@ class YandexMusicAlbumService(
                 }
             connection
                 .prepareStatement(
-                    "SELECT album_id, title, author_id, year FROM ${YandexMusicKnownAlbum.TABLE_NAME} ORDER BY id",
+                    "SELECT k.album_id, k.title, k.author_id, k.year, k.local_album_id, " +
+                        "al.name AS local_album_name, " +
+                        "(SELECT count(*) FROM ${YandexMusicTrack.TABLE_NAME} t WHERE t.album_id = k.album_id " +
+                        "AND t.local_song_id IS NOT NULL) AS linked_tracks " +
+                        "FROM ${YandexMusicKnownAlbum.TABLE_NAME} k " +
+                        "LEFT JOIN tbl_albums al ON al.id = k.local_album_id ORDER BY k.id",
                 ).use { ps ->
                     ps.executeQuery().use { rs ->
                         while (rs.next()) {
@@ -257,6 +287,9 @@ class YandexMusicAlbumService(
                             agg.title = rs.getString("title") ?: ""
                             agg.authorId = rs.getLong("author_id")
                             agg.year = rs.getInt("year")
+                            agg.localAlbumId = rs.getObject("local_album_id")?.let { (it as Number).toLong() }
+                            agg.localAlbumName = rs.getString("local_album_name") ?: ""
+                            agg.linkedTracks = rs.getInt("linked_tracks")
                         }
                     }
                 }
@@ -369,6 +402,9 @@ class YandexMusicAlbumService(
                 total = agg.total,
                 lastError = agg.lastError,
                 updatedAt = agg.updatedAt,
+                localAlbumId = agg.localAlbumId,
+                localAlbumName = agg.localAlbumName,
+                linkedTracks = agg.linkedTracks,
             )
         }
     }
@@ -525,9 +561,12 @@ class YandexMusicAlbumService(
                     database = database,
                 )
             }
+            catalogLinkService.autoLinkAuthorInTransaction(connection, author.id)
+            val linkedAlbumIds = readLinkedAlbumIds(connection, author.id)
             val shouldEnqueue = enqueue && !baseline && autoDownloadEnabled() && tokenProvider.tokenForRequest() != null
             if (shouldEnqueue) {
                 for (album in music.filter { it.id in newIds }.sortedBy { it.id }) {
+                    if (linkedAlbumIds.contains(album.id)) continue
                     val count = musicTrackCounts[album.id]
                     if (count == 0) {
                         noMusic.add(album.id)
@@ -585,7 +624,13 @@ class YandexMusicAlbumService(
                     baseline = known?.baseline ?: false,
                     downloadState = state,
                     processId = activeId,
-                    message = if (album.id in noMusic) "В альбоме нет музыкальных треков" else "",
+                    localAlbumId = known?.localAlbumId,
+                    message =
+                        when {
+                            known?.localAlbumId != null -> "Альбом уже есть в базе (локальный альбом #${known.localAlbumId})"
+                            album.id in noMusic -> "В альбоме нет музыкальных треков"
+                            else -> ""
+                        },
                 )
             }
         return CheckOutcome(
@@ -686,6 +731,43 @@ class YandexMusicAlbumService(
                 while (rs.next()) result.add(rs.getLong("album_id"))
             }
         }
+        return result
+    }
+
+    /** Локальный альбом, уже привязанный к Яндекс-альбому (по любому автору). */
+    private fun readLinkedAlbumId(
+        connection: Connection,
+        albumId: Long,
+    ): Long? =
+        connection
+            .prepareStatement(
+                "SELECT local_album_id FROM ${YandexMusicKnownAlbum.TABLE_NAME} " +
+                    "WHERE album_id = ? AND local_album_id IS NOT NULL ORDER BY id LIMIT 1",
+            ).use { ps ->
+                ps.setLong(1, albumId)
+                ps.executeQuery().use { rs ->
+                    if (rs.next()) (rs.getObject(1) as? Number)?.toLong() else null
+                }
+            }
+
+    /** Привязанные локальные альбомы автора по `album.id` Яндекса. */
+    private fun readLinkedAlbumIds(
+        connection: Connection,
+        authorId: Long,
+    ): Set<Long> {
+        val result = mutableSetOf<Long>()
+        connection
+            .prepareStatement(
+                "SELECT album_id, local_album_id FROM ${YandexMusicKnownAlbum.TABLE_NAME} " +
+                    "WHERE author_id = ? AND local_album_id IS NOT NULL",
+            ).use { ps ->
+                ps.setLong(1, authorId)
+                ps.executeQuery().use { rs ->
+                    while (rs.next()) {
+                        result.add(rs.getLong("album_id"))
+                    }
+                }
+            }
         return result
     }
 
@@ -872,6 +954,7 @@ data class YandexMusicAlbumItem(
     val baseline: Boolean,
     val downloadState: String,
     val processId: Long? = null,
+    val localAlbumId: Long? = null,
     val message: String = "",
 )
 
@@ -907,4 +990,7 @@ data class YandexMusicDownloadSummaryItem(
     val total: Int,
     val lastError: String,
     val updatedAt: String,
+    val localAlbumId: Long? = null,
+    val localAlbumName: String = "",
+    val linkedTracks: Int = 0,
 )

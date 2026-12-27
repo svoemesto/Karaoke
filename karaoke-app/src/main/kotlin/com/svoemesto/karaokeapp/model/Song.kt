@@ -257,16 +257,7 @@ class Song(
     internal fun rootFolderRepairCandidates(roots: List<String> = PROJECT_ROOT_FOLDERS): List<String> {
         if (_rootFolder.isBlank()) return emptyList()
         if (database.name != "LOCAL") return emptyList()
-        val segments = _rootFolder.split("/").filter { it.isNotBlank() }
-        if (segments.isEmpty()) return emptyList()
-        val result = mutableListOf<String>()
-        roots.forEach { root ->
-            for (take in segments.size downTo 1) {
-                val candidate = (listOf(root) + segments.takeLast(take)).joinToString("/")
-                if (candidate !in result && File(candidate).isDirectory) result.add(candidate)
-            }
-        }
-        return result
+        return rootFolderCandidatePaths(_rootFolder, roots)
     }
 
     /**
@@ -320,12 +311,8 @@ class Song(
      * Проверка «каталог принадлежит этой песне» (BR-073): в каталоге должен лежать файл
      * с именем этой песни (`<fileName>.flac`, либо производное имя вида `<fileName>-vocals.flac`).
      */
-    private fun rootFolderContainsSongFile(candidate: String): Boolean {
-        if (fileName.isBlank()) return false
-        val names = File(candidate).list() ?: return false
-        val base = fileName
-        return names.any { it == base || it == "$base.flac" || it.startsWith("$base-") || it.startsWith("$base ") }
-    }
+    private fun rootFolderContainsSongFile(candidate: String): Boolean =
+        rootFolderHasSongFile(candidate, fileName)
 
     /**
      * Длительность аудиофайла песни, мс.
@@ -7481,6 +7468,56 @@ class Song(
          * (`createDbInstance`).
          */
         private val persistenceLog = LoggerFactory.getLogger("infra.song.persistence")
+
+        /**
+         * Кандидаты корневого каталога песни по сохранённому `root_folder` (BR-073).
+         *
+         * Перебирает существующие каталоги вида `<корень из roots>/<хвост пути>`; хвосты —
+         * от самого длинного к самому короткому. Чистая функция: ничего не пишет.
+         */
+        internal fun rootFolderCandidatePaths(
+            storedRootFolder: String,
+            roots: List<String> = PROJECT_ROOT_FOLDERS,
+        ): List<String> {
+            if (storedRootFolder.isBlank()) return emptyList()
+            val segments = storedRootFolder.split("/").filter { it.isNotBlank() }
+            if (segments.isEmpty()) return emptyList()
+            val result = mutableListOf<String>()
+            roots.forEach { root ->
+                for (take in segments.size downTo 1) {
+                    val candidate = (listOf(root) + segments.takeLast(take)).joinToString("/")
+                    if (candidate !in result && File(candidate).isDirectory) result.add(candidate)
+                }
+            }
+            return result
+        }
+
+        /**
+         * В каталоге [candidate] лежит файл песни [fileName] (BR-073): сам файл либо
+         * производное имя вида `<fileName>.flac` / `<fileName>-...` / `<fileName> ...`.
+         */
+        internal fun rootFolderHasSongFile(
+            candidate: String,
+            fileName: String,
+        ): Boolean {
+            if (fileName.isBlank()) return false
+            val names = File(candidate).list() ?: return false
+            val base = fileName
+            return names.any { it == base || it == "$base.flac" || it.startsWith("$base-") || it.startsWith("$base ") }
+        }
+
+        /**
+         * Единственный реальный каталог песни (по наличию её файла) среди кандидатов.
+         * Возвращает `null`, если кандидатов нет или их несколько (fail-closed).
+         */
+        internal fun resolveRootFolderBySongFile(
+            storedRootFolder: String,
+            fileName: String,
+            roots: List<String> = PROJECT_ROOT_FOLDERS,
+        ): String? =
+            rootFolderCandidatePaths(storedRootFolder, roots)
+                .filter { rootFolderHasSongFile(it, fileName) }
+                .singleOrNull()
 
         /**
          * BR-075 (аудит #336, пакет PKG-S3-22): число попыток CAS-записи одного флага

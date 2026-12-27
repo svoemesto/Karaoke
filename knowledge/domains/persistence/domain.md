@@ -559,3 +559,17 @@ UNIQUE-конфликты, поэтому upsert и claim/переходы ст�
 `status=DOWNLOADING` — активный claim процесса `process_id` (не успешная загрузка);
 финальные статусы снимают claim (`process_id=0`, `claimed_at=NULL`). Детали —
 `specs/800-yandex-music-downloader/data-model.md`.
+
+## KARAOKE-480 follow-up (спека 805): связь с каталогом
+
+Миграция `deploy/karaoke-db/63_yandex_music_catalog_links.sql` добавляет:
+- `tbl_yandex_music_known_albums.local_album_id bigint NULL` → `tbl_albums(id)`
+  `ON DELETE SET NULL`;
+- `tbl_yandex_music_tracks.local_song_id bigint NULL` → `tbl_songs(id)`
+  `ON DELETE SET NULL`.
+
+Связь односторонняя (Яндекс → каталог): в `tbl_albums`/`tbl_songs` Яндекс-полей нет,
+`NULL` — нормальное состояние. Обе колонки входят в recordhash-триггеры своих таблиц.
+Таблицы по-прежнему локальные, не в sync. Детали —
+`specs/805-yandex-music-catalog-links/spec.md`,
+`knowledge/product/features/yandex-music-catalog-links.md`.

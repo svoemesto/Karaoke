@@ -393,3 +393,12 @@ sidecar-отпечатку источника: `<file> [key].json.meta` (раз�
 
 Побочный эффект правила 1: сдвиг маркеров аудио-родителя считается от фактической длительности
 песни (`target.ms`), а не от нуля.
+
+## 805: переиспользование правил пути `root_folder`
+
+Правка `model/Song.kt` в спеке 805 вынесла перебор кандидатов `root_folder` и проверку
+файла песни в companion-функции `rootFolderCandidatePaths` / `rootFolderHasSongFile` /
+`resolveRootFolderBySongFile`. Это нужно загрузчику Яндекс-Музыки, чтобы выбирать папку
+автора по фактическому файлу (см.
+`knowledge/product/features/yandex-music-catalog-links.md`). Словари `IdStatus`/`SongType`
+и их контракты этой правкой не менялись.

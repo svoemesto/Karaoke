@@ -20,9 +20,6 @@ object YandexMusicConfig {
     /** Корень скачанных файлов в admin-контейнере. */
     const val ROOT_FOLDER: String = "/sm-karaoke/work/yandex-music"
 
-    /** Временные файлы (та же ФС, что и корень — атомарный перенос). */
-    const val TMP_FOLDER: String = "$ROOT_FOLDER/.tmp"
-
     /** Metadata API (anonymous): `direct-albums`, `with-tracks` (research-472). */
     const val METADATA_BASE_URL: String = "https://api.music.yandex.ru"
 
@@ -91,6 +88,4 @@ object YandexMusicConfig {
     const val SCHEDULER_TICK_MS: Long = 60_000
 
     fun rootPath(): Path = Paths.get(ROOT_FOLDER)
-
-    fun tmpPath(): Path = Paths.get(TMP_FOLDER)
 }

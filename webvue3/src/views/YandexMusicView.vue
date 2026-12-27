@@ -8,6 +8,7 @@
     <YandexMusicSettingsPanel />
     <YandexMusicManualPanel />
     <YandexMusicDownloadsPanel />
+    <YandexMusicLinksPanel />
 
     <div class="ym-hint">
       Задачи загрузки видны в общей очереди <router-link to="/processes">«Процессы»</router-link>
@@ -20,6 +21,7 @@
 import YandexMusicSettingsPanel from '../components/YandexMusic/YandexMusicSettingsPanel.vue'
 import YandexMusicManualPanel from '../components/YandexMusic/YandexMusicManualPanel.vue'
 import YandexMusicDownloadsPanel from '../components/YandexMusic/YandexMusicDownloadsPanel.vue'
+import YandexMusicLinksPanel from '../components/YandexMusic/YandexMusicLinksPanel.vue'
 
 /**
  * Страница админки «Яндекс.Музыка» (`/yandex-music`, спека 800, FR-027/FR-028).
@@ -32,6 +34,7 @@ export default {
     YandexMusicSettingsPanel,
     YandexMusicManualPanel,
     YandexMusicDownloadsPanel,
+    YandexMusicLinksPanel,
   },
   computed: {
     error() {

@@ -239,3 +239,13 @@ description, short_description, warning, ready_songs_count, total_songs_count
 
 Файл идемпотентный, пригоден для initdb-цепочки `deploy/karaoke-db/`; применять вручную
 (`psql -f`). На прод-БД не обязателен: `karaoke-app` на прод не разворачивается.
+
+## KARAOKE-480 follow-up (спека 805): миграция 63
+
+| Файл | LOCAL | PROD | Что делает |
+|---|---|---|---|
+| `deploy/karaoke-db/63_yandex_music_catalog_links.sql` | применять вручную на LOCAL-БД admin-машины | не требуется | `local_album_id` / `local_song_id` (nullable FK `ON DELETE SET NULL`) в Яндекс-таблицах, индексы, обновление recordhash-триггеров |
+
+Файл идемпотентный (повторное применение ничего не ломает), пригоден для
+initdb-цепочки `deploy/karaoke-db/`. На прод-БД не обязателен: `karaoke-app` на прод
+не разворачивается.

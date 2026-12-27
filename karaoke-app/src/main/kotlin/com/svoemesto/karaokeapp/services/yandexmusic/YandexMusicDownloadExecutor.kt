@@ -21,6 +21,7 @@ class YandexMusicDownloadExecutor(
     private val downloadService: YandexMusicDownloadService = YandexMusicRuntime.downloadService,
     private val apiClient: YandexMusicApiClient = YandexMusicRuntime.apiClient,
     private val pathResolver: YandexMusicCatalogPathResolver = YandexMusicRuntime.catalogPathResolver,
+    private val catalogImportService: YandexMusicCatalogImportService = YandexMusicRuntime.catalogImportService,
 ) {
     /**
      * Точка входа шага очереди `["runFunctionWithArgs", "yandexMusicDownload", "albumId=…", "authorId=…"]`.
@@ -137,8 +138,29 @@ class YandexMusicDownloadExecutor(
                 processed++
                 onProgress(if (total == 0) 100 else processed * 100 / total)
             }
-            val message = firstError ?: ""
-            val status = if (failed == 0) "DONE" else "ERROR"
+            var addMessage = ""
+            var addFailed = false
+            if (params["addToCatalog"] == "true" && failed == 0) {
+                try {
+                    val addResult = catalogImportService.addAlbumToCatalog(albumId, authorId)
+                    when (addResult.status) {
+                        "added", "already_in_catalog" -> addMessage = addResult.message
+                        else -> {
+                            addFailed = true
+                            if (firstError == null) {
+                                firstError = "не удалось добавить альбом в базу: ${addResult.message}"
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    addFailed = true
+                    if (firstError == null) {
+                        firstError = "не удалось добавить альбом в базу: ${errorText(e)}"
+                    }
+                }
+            }
+            val message = firstError ?: addMessage
+            val status = if (failed == 0 && !addFailed) "DONE" else "ERROR"
             notifyDescription(onDescription, descriptionText(albumId, downloaded, skipped, failed, total, message))
             sendSse(albumId, albumTitle, authorId, authorName, status, downloaded, skipped, failed, total, message)
             return failed == 0
@@ -242,12 +264,19 @@ object YandexMusicRuntime {
     val downloadService: YandexMusicDownloadService by lazy {
         YandexMusicDownloadService(apiClient = apiClient, tokenProvider = tokenProvider)
     }
+    val catalogImportService: YandexMusicCatalogImportService by lazy {
+        YandexMusicCatalogImportService(
+            linkService = catalogLinkService,
+            downloadService = downloadService,
+        )
+    }
     val downloadExecutor: YandexMusicDownloadExecutor by lazy {
         YandexMusicDownloadExecutor(
             albumService = albumService,
             downloadService = downloadService,
             apiClient = apiClient,
             pathResolver = catalogPathResolver,
+            catalogImportService = catalogImportService,
         )
     }
 }

@@ -402,3 +402,11 @@ sidecar-отпечатку источника: `<file> [key].json.meta` (раз�
 автора по фактическому файлу (см.
 `knowledge/product/features/yandex-music-catalog-links.md`). Словари `IdStatus`/`SongType`
 и их контракты этой правкой не менялись.
+
+## 809: sidecar текста `.songtext` при импорте из папки
+
+`Song.createFromPath` читает файл `<аудио>.songtext` рядом с треком (сырое или
+санитизированное имя) и заполняет `source_text` и `IdStatus=1`. При наличии текста
+`doCreateFromFolder` не ищет текст в интернете и не перетирает его дублем/родителем.
+Словари `IdStatus`/`SongType` и их контракты не менялись; см.
+`knowledge/product/features/yandex-music-add-to-catalog.md`.

@@ -2,12 +2,14 @@ package com.svoemesto.karaokeapp.yandexmusic
 
 import com.svoemesto.karaokeapp.services.yandexmusic.YandexMusicApiClient
 import com.svoemesto.karaokeapp.services.yandexmusic.YandexMusicApiException
+import com.svoemesto.karaokeapp.services.yandexmusic.YandexMusicConfig
 import com.svoemesto.karaokeapp.services.yandexmusic.YandexMusicErrorKind
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -267,5 +269,33 @@ class YandexMusicApiClientTest {
         fake.responder = { ex -> respond(ex, 404, "{}") }
         val e = assertThrows<YandexMusicApiException> { client().fetchAlbumWithTracks(1L) }
         assertEquals(YandexMusicErrorKind.NOT_FOUND, e.kind)
+    }
+
+    @Test
+    fun `fetchTrackLyrics получает текст по подписи и Android-заголовку`() {
+        fake.responder = { ex ->
+            when (ex.requestURI.path) {
+                "/tracks/111/lyrics" -> {
+                    capture(ex)
+                    val query = ex.requestURI.query ?: ""
+                    assertTrue(query.contains("format=TEXT"), query)
+                    assertTrue(query.contains("timeStamp=1700000000"), query)
+                    assertTrue(query.contains("sign="), query)
+                    respond(ex, 200, """{"result":{"downloadUrl":"${fake.base}/lyric.txt"}}""")
+                }
+                "/lyric.txt" -> respond(ex, 200, "Первая строка\nВторая строка")
+                else -> respond(ex, 404, "{}")
+            }
+        }
+        val text = client().fetchTrackLyrics("test-token", 111L)
+        assertEquals("Первая строка\nВторая строка", text)
+        assertEquals("OAuth test-token", lastHeaders["Authorization"])
+        assertEquals(YandexMusicConfig.ANDROID_CLIENT, lastHeaders["X-Yandex-Music-Client"])
+    }
+
+    @Test
+    fun `fetchTrackLyrics возвращает null если текста нет`() {
+        fake.responder = { ex -> respond(ex, 404, "{}") }
+        assertNull(client().fetchTrackLyrics("test-token", 111L))
     }
 }

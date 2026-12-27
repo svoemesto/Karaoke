@@ -6147,44 +6147,50 @@ class ApiController(
         val futures = mutableListOf<Future<*>>()
         createdList.forEachIndexed { songIndex, newSong ->
             try {
-                var textResolved = false
+                // Текст из sidecar-файла `.songtext` уже лежит в песне: не ищем его
+                // в интернете и не перетираем родителем/дублем.
+                var textResolved = newSong.haveSourceText
 
-                val original =
-                    findDuplicateOriginal(
-                        newSong,
-                        database = WORKING_DATABASE,
-                        storageService = storageService,
-                        storageApiClient = storageApiClient,
-                    )
-                if (original != null) {
-                    applyDuplicateOriginal(newSong, original)
-                    textResolved = true
-                }
-
-                // Поиск аудио-родителя (по звучанию) - независимо от результата обычного поиска по названию.
-                // Если найден (сходство >= AUDIO_PARENT_THRESHOLD, т.е. >= 95%) и уже полностью "готов"
-                // (idStatus >= 6) - его маркеры точнее/полнее, применяем их со сдвигом и переводим песню
-                // в статус 5 (MARKERS_CHECK, предфинальная вычитка куратором) — перекрывая более слабый
-                // статус 1 обычного родителя. Статус 6 (READY) НЕ ставится автоматически: акустическая
-                // сверка не гарантирует идеального совпадения таймлайнов (FR-003 spec.md).
-                val audioParentResult =
-                    findAudioParentByWaveform(
-                        newSong,
-                        database = WORKING_DATABASE,
-                        storageService = storageService,
-                        storageApiClient = storageApiClient,
-                    )
-                if (audioParentResult.matched && audioParentResult.bestId != null && audioParentResult.deltaMs != null) {
-                    val audioParent =
-                        Song.loadFromDbById(
-                            id = audioParentResult.bestId,
+                if (!textResolved) {
+                    val original =
+                        findDuplicateOriginal(
+                            newSong,
                             database = WORKING_DATABASE,
                             storageService = storageService,
                             storageApiClient = storageApiClient,
                         )
-                    if (audioParent != null && audioParent.idStatus >= 6) {
-                        applyAudioParentMarkers(newSong, audioParent, audioParentResult.deltaMs)
+                    if (original != null) {
+                        applyDuplicateOriginal(newSong, original)
                         textResolved = true
+                    }
+                }
+
+                if (!textResolved) {
+                    // Поиск аудио-родителя (по звучанию) - независимо от результата обычного поиска по названию.
+                    // Если найден (сходство >= AUDIO_PARENT_THRESHOLD, т.е. >= 95%) и уже полностью "готов"
+                    // (idStatus >= 6) - его маркеры точнее/полнее, применяем их со сдвигом и переводим песню
+                    // в статус 5 (MARKERS_CHECK, предфинальная вычитка куратором) — перекрывая более слабый
+                    // статус 1 обычного родителя. Статус 6 (READY) НЕ ставится автоматически: акустическая
+                    // сверка не гарантирует идеального совпадения таймлайнов (FR-003 spec.md).
+                    val audioParentResult =
+                        findAudioParentByWaveform(
+                            newSong,
+                            database = WORKING_DATABASE,
+                            storageService = storageService,
+                            storageApiClient = storageApiClient,
+                        )
+                    if (audioParentResult.matched && audioParentResult.bestId != null && audioParentResult.deltaMs != null) {
+                        val audioParent =
+                            Song.loadFromDbById(
+                                id = audioParentResult.bestId,
+                                database = WORKING_DATABASE,
+                                storageService = storageService,
+                                storageApiClient = storageApiClient,
+                            )
+                        if (audioParent != null && audioParent.idStatus >= 6) {
+                            applyAudioParentMarkers(newSong, audioParent, audioParentResult.deltaMs)
+                            textResolved = true
+                        }
                     }
                 }
 

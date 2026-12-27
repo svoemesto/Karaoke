@@ -48,4 +48,22 @@ object YandexMusicSigner {
         val digest = mac.doFinal(message.toByteArray(StandardCharsets.UTF_8))
         return Base64.getEncoder().encodeToString(digest).trimEnd('=')
     }
+
+    /**
+     * Подпись запроса текста трека: `HMAC-SHA256(trackId + ts)`, base64 с padding.
+     *
+     * @param trackId идентификатор трека.
+     * @param ts время подписи, секунды.
+     * @param signKey ключ подписи (по умолчанию Android-ключ).
+     */
+    fun signLyricsRequest(
+        trackId: Long,
+        ts: Long,
+        signKey: String = YandexMusicConfig.LYRICS_SIGN_KEY,
+    ): String {
+        val message = "$trackId$ts"
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(signKey.toByteArray(StandardCharsets.UTF_8), "HmacSHA256"))
+        return Base64.getEncoder().encodeToString(mac.doFinal(message.toByteArray(StandardCharsets.UTF_8)))
+    }
 }

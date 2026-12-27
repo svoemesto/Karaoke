@@ -11,6 +11,7 @@ const MANUAL = read('../YandexMusicManualPanel.vue')
 const DOWNLOADS = read('../YandexMusicDownloadsPanel.vue')
 const SETTINGS = read('../YandexMusicSettingsPanel.vue')
 const VIEW = read('../../../views/YandexMusicView.vue')
+const STORE = read('../store.js')
 
 describe('KARAOKE-480: компоненты читают Vuex-модуль через getters', () => {
   test('нет обращений к несуществующим корневым state.ym...', () => {
@@ -39,6 +40,14 @@ describe('KARAOKE-480: компоненты читают Vuex-модуль че�
     assert.match(SETTINGS, /this\.\$store\.getters\.ymSettings/)
     assert.match(VIEW, /this\.\$store\.getters\.ymError/)
     assert.match(VIEW, /this\.\$store\.getters\.ymNotice/)
+  })
+
+  test('есть действия и кнопки добавления в базу', () => {
+    assert.match(STORE, /ymAddAlbumToCatalog/)
+    assert.match(STORE, /addToCatalog/)
+    assert.match(MANUAL, /Добавить в базу/)
+    assert.match(MANUAL, /Скачать и добавить в базу/)
+    assert.match(DOWNLOADS, /Добавить в базу/)
   })
 })
 

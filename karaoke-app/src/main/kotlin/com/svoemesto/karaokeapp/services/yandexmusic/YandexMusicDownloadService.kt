@@ -9,6 +9,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
+import java.nio.charset.StandardCharsets
 import java.sql.Connection
 import java.sql.Timestamp
 import java.util.UUID
@@ -156,8 +157,10 @@ class YandexMusicDownloadService(
         }
         val decision = claimTrack(track, album.album.id, authorId, processId)
         when (decision) {
-            TrackClaimDecision.SKIP_DOWNLOADED ->
+            TrackClaimDecision.SKIP_DOWNLOADED -> {
+                resolveAudioPath(registryFilePath(track.id))?.let { ensureLyricsSidecar(track.id, it) }
                 return YandexMusicTrackOutcome(track.id, YandexMusicTrack.SKIPPED, "уже скачан (глобальный дедуп по track.id)")
+            }
             TrackClaimDecision.SKIP_ACTIVE_FOREIGN ->
                 return YandexMusicTrackOutcome(track.id, YandexMusicTrack.SKIPPED, "уже загружается другим процессом")
             else -> {
@@ -305,6 +308,7 @@ class YandexMusicDownloadService(
                     finishTrack(track.id, processId, YandexMusicTrack.ERROR, reason)
                     return YandexMusicTrackOutcome(track.id, YandexMusicTrack.ERROR, reason, null)
                 }
+                ensureLyricsSidecar(track.id, moved.path, token)
                 return YandexMusicTrackOutcome(track.id, YandexMusicTrack.DOWNLOADED, null, moved.rel)
             } finally {
                 runCatching { Files.deleteIfExists(tmpFile) }
@@ -388,6 +392,66 @@ class YandexMusicDownloadService(
             else -> "https://$withSize"
         }
     }
+
+    /**
+     * Гарантировать наличие файла текста `<аудио>.songtext` рядом с аудиофайлом.
+     *
+     * Если файл уже есть и не пуст — ничего не делает. Текст берётся из API
+     * Яндекс.Музыки по `trackId`; отсутствие текста или сбой не считаются ошибкой
+     * загрузки трека.
+     *
+     * @return `true` если файл текста существует после вызова.
+     */
+    fun ensureLyricsSidecar(
+        trackId: Long,
+        audioPath: Path,
+        token: String? = null,
+    ): Boolean {
+        if (!Files.isRegularFile(audioPath)) return false
+        val sidecar = songtextPathFor(audioPath)
+        if (Files.isRegularFile(sidecar) && Files.size(sidecar) > 0L) return true
+        val currentToken = token ?: tokenProvider.tokenForRequest() ?: return false
+        val lyrics =
+            try {
+                apiClient.fetchTrackLyrics(currentToken, trackId)
+            } catch (e: YandexMusicApiException) {
+                if (e.kind == YandexMusicErrorKind.AUTH_REQUIRED) tokenProvider.markUnauthorized()
+                AppLog.warn(
+                    category = YandexMusicAlbumService.CATEGORY,
+                    code = "YM-LYRICS-001",
+                    event = "yandex_music.lyrics.failed",
+                    fields = mapOf("trackId" to trackId),
+                    error = e,
+                )
+                null
+            } catch (e: Exception) {
+                AppLog.warn(
+                    category = YandexMusicAlbumService.CATEGORY,
+                    code = "YM-LYRICS-001",
+                    event = "yandex_music.lyrics.failed",
+                    fields = mapOf("trackId" to trackId),
+                    error = e,
+                )
+                null
+            }
+        if (lyrics.isNullOrBlank()) return false
+        return try {
+            Files.writeString(sidecar, lyrics, StandardCharsets.UTF_8)
+            true
+        } catch (e: Exception) {
+            AppLog.warn(
+                category = YandexMusicAlbumService.CATEGORY,
+                code = "YM-LYRICS-002",
+                event = "yandex_music.lyrics.write_failed",
+                fields = mapOf("trackId" to trackId),
+                error = e,
+            )
+            false
+        }
+    }
+
+    /** Абсолютный путь аудиофайла по значению `file_path` реестра (или `null`). */
+    fun resolveAudioPath(stored: String?): Path? = resolveRegistryPath(stored)
 
     private fun namingInput(
         album: YandexMusicAlbumTracks,
@@ -747,6 +811,13 @@ class YandexMusicDownloadService(
     }
 
     companion object {
+        /** Путь файла текста для аудиофайла: `<имя без расширения>.songtext`. */
+        fun songtextPathFor(audioPath: Path): Path {
+            val name = audioPath.fileName.toString()
+            val base = if (name.contains('.')) name.substringBeforeLast('.') else name
+            return audioPath.resolveSibling("$base.${YandexMusicConfig.SONGTEXT_EXTENSION}")
+        }
+
         /** Нужна ли конвертация lossless-контейнера в нативный FLAC. */
         fun needsFlacConversion(codec: String): Boolean = !codec.equals(YandexMusicConfig.FINAL_AUDIO_CODEC, ignoreCase = true)
 

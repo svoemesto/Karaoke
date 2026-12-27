@@ -49,7 +49,8 @@ data class YandexMusicTrackOutcome(
  *
  * Конвейер трека: claim(DOWNLOADING, process_id) → `get-file-info` (проверка фактических
  * `quality`/`codec`) → скачивание `urls[]` → AES-128-CTR (encraw) → проверка контейнера +
- * `ffprobe` → атомарный перенос из `.tmp` под итоговое имя схемы коллекции → фиксация
+ * `ffprobe` → конвертация в нативный FLAC (как при импорте из папки) → атомарный перенос
+ * из `.tmp` под итоговое имя схемы коллекции → фиксация
  * `DOWNLOADED`/`SKIPPED`/`ERROR` со снятием claim. Сетевые вызовы — вне транзакций.
  *
  * @see knowledge/product/features/yandex-music-downloader.md
@@ -61,6 +62,7 @@ class YandexMusicDownloadService(
     private val rootPath: Path = Paths.get(YandexMusicConfig.ROOT_FOLDER),
     private val tmpPath: Path = Paths.get(YandexMusicConfig.TMP_FOLDER),
     private val ffprobeCheck: (Path, String) -> Boolean = { path, codec -> defaultFfprobeCheck(path, codec) },
+    private val convertToFlac: (Path, Path) -> Unit = { source, target -> defaultConvertToFlac(source, target) },
     private val sleeper: (Long) -> Unit = { ms -> Thread.sleep(ms) },
 ) {
     /**
@@ -239,13 +241,45 @@ class YandexMusicDownloadService(
 
             Files.createDirectories(tmpPath)
             val tmpFile = tmpPath.resolve("${track.id}.${UUID.randomUUID()}.part")
+            val flacTmpFile = tmpPath.resolve("${track.id}.${UUID.randomUUID()}.flac")
             try {
                 Files.write(tmpFile, plain)
                 if (!ffprobeCheck(tmpFile, fileInfo.codec)) {
                     return finishAndReturn(track.id, processId, YandexMusicTrack.ERROR, "ffprobe не подтвердил воспроизводимый lossless-файл")
                 }
-                val naming = namingInput(album, track, authorName, fileInfo.codec)
-                val moved = moveIntoPlace(tmpFile, naming, track.id)
+                val readyFile: Path
+                if (needsFlacConversion(fileInfo.codec)) {
+                    try {
+                        convertToFlac(tmpFile, flacTmpFile)
+                    } catch (e: Exception) {
+                        AppLog.warn(
+                            category = YandexMusicAlbumService.CATEGORY,
+                            code = "YM-TRACK-002",
+                            event = "yandex_music.track.convert_failed",
+                            fields = mapOf("trackId" to track.id),
+                            error = e,
+                        )
+                        return finishAndReturn(
+                            track.id,
+                            processId,
+                            YandexMusicTrack.ERROR,
+                            "не удалось сконвертировать в FLAC: ${e.message ?: e.javaClass.simpleName}",
+                        )
+                    }
+                    if (!Files.isRegularFile(flacTmpFile) ||
+                        Files.size(flacTmpFile) <= 0L ||
+                        !isNativeFlacFile(flacTmpFile) ||
+                        !ffprobeCheck(flacTmpFile, YandexMusicConfig.FINAL_AUDIO_CODEC)
+                    ) {
+                        return finishAndReturn(track.id, processId, YandexMusicTrack.ERROR, "ffprobe не подтвердил FLAC после конвертации")
+                    }
+                    runCatching { Files.deleteIfExists(tmpFile) }
+                    readyFile = flacTmpFile
+                } else {
+                    readyFile = tmpFile
+                }
+                val naming = namingInput(album, track, authorName)
+                val moved = moveIntoPlace(readyFile, naming, track.id)
                 if (moved == null) {
                     return finishAndReturn(
                         track.id,
@@ -262,7 +296,7 @@ class YandexMusicDownloadService(
                         YandexMusicTrack.DOWNLOADED,
                         null,
                         moved.rel,
-                        fileInfo.codec,
+                        YandexMusicConfig.FINAL_AUDIO_CODEC,
                         size,
                     )
                 if (!recorded) {
@@ -274,6 +308,7 @@ class YandexMusicDownloadService(
                 return YandexMusicTrackOutcome(track.id, YandexMusicTrack.DOWNLOADED, null, moved.rel)
             } finally {
                 runCatching { Files.deleteIfExists(tmpFile) }
+                runCatching { Files.deleteIfExists(flacTmpFile) }
             }
         } catch (e: YandexMusicApiException) {
             when (e.kind) {
@@ -351,7 +386,6 @@ class YandexMusicDownloadService(
         album: YandexMusicAlbumTracks,
         track: YandexMusicTrackInfo,
         authorName: String,
-        codec: String,
     ): YandexMusicNamingInput =
         YandexMusicNamingInput(
             author = resolveAuthor(album.album, track, authorName),
@@ -360,7 +394,7 @@ class YandexMusicDownloadService(
             trackNumber = track.trackNumber,
             trackTitle = track.title,
             version = track.version,
-            extension = YandexMusicConfig.extensionForCodec(codec),
+            extension = YandexMusicConfig.FINAL_AUDIO_CODEC,
         )
 
     /**
@@ -671,6 +705,48 @@ class YandexMusicDownloadService(
     }
 
     companion object {
+        /** Нужна ли конвертация lossless-контейнера в нативный FLAC. */
+        fun needsFlacConversion(codec: String): Boolean = !codec.equals(YandexMusicConfig.FINAL_AUDIO_CODEC, ignoreCase = true)
+
+        /** Проверить сигнатуру нативного FLAC-контейнера без чтения файла целиком. */
+        fun isNativeFlacFile(path: Path): Boolean =
+            try {
+                Files.newInputStream(path).use { input ->
+                    YandexMusicCrypto.detectContainer(input.readNBytes(12)) == AudioContainer.FLAC
+                }
+            } catch (_: Exception) {
+                false
+            }
+
+        /**
+         * Команда конвертации — та же, что при импорте треков из папки
+         * (`Song.createFromPath`): `ffmpeg -i <src> -compression_level 8 <dst>.flac -y`.
+         */
+        fun convertToFlacArgs(
+            source: Path,
+            target: Path,
+        ): List<String> =
+            listOf(
+                "ffmpeg",
+                "-i",
+                source.toString(),
+                "-compression_level",
+                "8",
+                target.toString(),
+                "-y",
+            )
+
+        /** Конвертировать lossless-контейнер в нативный FLAC. */
+        fun defaultConvertToFlac(
+            source: Path,
+            target: Path,
+        ) {
+            runCommand(convertToFlacArgs(source, target))
+            if (!Files.isRegularFile(target) || Files.size(target) <= 0L) {
+                throw RuntimeException("ffmpeg не создал FLAC-файл")
+            }
+        }
+
         /**
          * Проверка фактического lossless-файла через `ffprobe` (вызов через `runCommand`,
          * который выставляет `redirectErrorStream(true)`). FLAC/FLAC-MP4 → `codec_name=flac`,

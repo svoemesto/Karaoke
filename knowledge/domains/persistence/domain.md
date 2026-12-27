@@ -547,7 +547,8 @@ L3-компонентов у домена пока нет: контекст оп
   album_id)`, `baseline`, `discovered_at`, `last_seen_at`, `recordhash` + trigger);
 - `tbl_yandex_music_tracks` — реестр треков (`track_id UNIQUE` — глобальный дедуп,
   `album_id`, `author_id`, `file_path`, `status` ∈ `DOWNLOADING/DOWNLOADED/SKIPPED/ERROR`,
-  `reason`, `codec`, `file_size`, `downloaded_at`, `process_id`, `claimed_at`,
+  `reason`, `codec` (итоговый кодек; в приложении после конвертации — `flac`),
+  `file_size`, `downloaded_at`, `process_id`, `claimed_at`,
   `recordhash` + trigger).
 
 Таблицы НЕ участвуют в LOCAL↔SERVER sync: в `SyncRegistry` не добавляются, 8 sync-флагов

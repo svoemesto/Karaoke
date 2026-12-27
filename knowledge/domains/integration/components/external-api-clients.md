@@ -506,7 +506,9 @@ VK/Telegram держат in-memory состояние режима прокси 
 Классификация: 401 → `AUTH_REQUIRED` (без повторов); 429/5xx/сеть — ограниченные повторы
 с backoff (учитывается `Retry-After`); 404/пустые urls → `UNAVAILABLE`; 200 `preview`/lossy
 → `NO_LOSSLESS` (не успех); 403/404/410 на медиа-URL → `EXPIRED_LINK` (повторный
-`get-file-info`); успех — только `quality=lossless` и `codec ∈ {flac, flac-mp4}`.
+  `get-file-info`); успех — только `quality=lossless` и `codec ∈ {flac, flac-mp4}`;
+  после проверки приложение конвертирует lossless-контейнер в нативный FLAC (как при
+  импорте из папки), поэтому итоговый файл приложения — `.flac`.
 Скачивание медиа перебирает все зеркала `urls[]` (при `EXPIRED_LINK`/`RETRYABLE`/
 `UNAVAILABLE` переходит к следующему), затем ограниченно повторяет `get-file-info`.
 Таймаут чтения медиа — `MEDIA_READ_TIMEOUT_MS` (5 мин), метаданные — `READ_TIMEOUT_MS`

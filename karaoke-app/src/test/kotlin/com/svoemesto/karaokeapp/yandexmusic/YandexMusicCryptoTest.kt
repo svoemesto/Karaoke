@@ -1,0 +1,87 @@
+package com.svoemesto.karaokeapp.yandexmusic
+
+import com.svoemesto.karaokeapp.services.yandexmusic.AudioContainer
+import com.svoemesto.karaokeapp.services.yandexmusic.YandexMusicCrypto
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * Тест AES-128-CTR и проверки lossless-контейнера (спека 800, FR-016).
+ *
+ * @see knowledge/product/features/yandex-music-downloader.md
+ */
+class YandexMusicCryptoTest {
+    private val keyHex = "00112233445566778899aabbccddeeff"
+
+    @Test
+    fun `расшифровка AES-128-CTR с нулевым IV`() {
+        val plain = "fLaC synthetic audio payload".toByteArray(Charsets.UTF_8) + ByteArray(64) { it.toByte() }
+        val key = YandexMusicCrypto.parseHexKey(keyHex)
+        val enc = Cipher.getInstance("AES/CTR/NoPadding")
+        enc.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), IvParameterSpec(ByteArray(16)))
+        val cipherText = enc.doFinal(plain)
+
+        val decrypted = YandexMusicCrypto.decryptAes128Ctr(cipherText, keyHex)
+        assertArrayEquals(plain, decrypted)
+        assertFalse(cipherText.contentEquals(plain))
+    }
+
+    @Test
+    fun `некорректный ключ отклоняется`() {
+        assertThrows<IllegalArgumentException> { YandexMusicCrypto.parseHexKey("xyz") }
+        assertThrows<IllegalArgumentException> { YandexMusicCrypto.parseHexKey("00") }
+    }
+
+    @Test
+    fun `распознавание контейнеров по сигнатуре`() {
+        val flac = byteArrayOf('f'.code.toByte(), 'L'.code.toByte(), 'a'.code.toByte(), 'C'.code.toByte(), 0, 0, 0, 34, 0, 0, 0, 0)
+        val mp4 =
+            ByteArray(16).also {
+                it[4] = 'f'.code.toByte()
+                it[5] = 't'.code.toByte()
+                it[6] = 'y'.code.toByte()
+                it[7] = 'p'.code.toByte()
+            }
+        val mp3 =
+            ByteArray(16).also {
+                it[0] = 'I'.code.toByte()
+                it[1] = 'D'.code.toByte()
+                it[2] = '3'.code.toByte()
+            }
+        assertEquals(AudioContainer.FLAC, YandexMusicCrypto.detectContainer(flac))
+        assertEquals(AudioContainer.MP4, YandexMusicCrypto.detectContainer(mp4))
+        assertEquals(AudioContainer.MP3, YandexMusicCrypto.detectContainer(mp3))
+        assertEquals(AudioContainer.UNKNOWN, YandexMusicCrypto.detectContainer(ByteArray(16)))
+    }
+
+    @Test
+    fun `lossless-кодек требует соответствующего контейнера`() {
+        val flac =
+            ByteArray(16).also {
+                it[0] = 'f'.code.toByte()
+                it[1] = 'L'.code.toByte()
+                it[2] = 'a'.code.toByte()
+                it[3] = 'C'.code.toByte()
+            }
+        val mp4 =
+            ByteArray(16).also {
+                it[4] = 'f'.code.toByte()
+                it[5] = 't'.code.toByte()
+                it[6] = 'y'.code.toByte()
+                it[7] = 'p'.code.toByte()
+            }
+        assertTrue(YandexMusicCrypto.isLosslessContainer("flac", flac))
+        assertFalse(YandexMusicCrypto.isLosslessContainer("flac", mp4))
+        assertTrue(YandexMusicCrypto.isLosslessContainer("flac-mp4", mp4))
+        assertFalse(YandexMusicCrypto.isLosslessContainer("aac-mp4", mp4))
+        assertFalse(YandexMusicCrypto.isLosslessContainer("mp3", flac))
+        assertFalse(YandexMusicCrypto.isLosslessContainer("flac", ByteArray(0)))
+    }
+}

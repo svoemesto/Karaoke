@@ -289,3 +289,15 @@ karaoke-web/src/main/kotlin/com/svoemesto/karaokeweb/
   секция «Публичные контракты (API)» (группы `/api/public/*`, Thymeleaf,
   internal, STOMP-WebSocket — сверено по контроллерам). Автор: agent (Karaoke).
 - **Pass 362** (2026-09-09): Initial. Автор: agent (Karaoke).
+
+## KARAOKE-480 (спека 800): админ-страница `/yandex-music`
+
+`karaoke-app` (`YandexMusicController`, `@RequestMapping("/api/yandex-music")`):
+`GET /state`, `POST /settings`, `GET /authors`, `POST /authors/{id}/check` (синхронный
+metadata-запрос с таймаутами), `POST /albums/{albumId}/download`,
+`POST /albums/resolve-download`, `GET /downloads`. Ошибки: 400/404/409 (`TOKEN_REQUIRED`)/
+503 (`UPSTREAM_UNAVAILABLE`); альбом без музыкальных треков — 200 `no_music_tracks` без
+создания задачи. Токен и секреты не возвращаются. `webvue3`: маршрут `/yandex-music`,
+пункт меню «Яндекс.Музыка», `views/YandexMusicView.vue`, `components/YandexMusic/{store.js,
+YandexMusicSettingsPanel.vue, YandexMusicManualPanel.vue, YandexMusicDownloadsPanel.vue}`.
+См. `specs/800-yandex-music-downloader/contracts/api-admin.md`.

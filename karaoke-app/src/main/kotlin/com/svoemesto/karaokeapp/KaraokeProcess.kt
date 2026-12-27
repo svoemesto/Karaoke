@@ -704,6 +704,13 @@ class KaraokeProcess(
         const val THREAD_LANE_HEALTH_REPORT = 1 // задачи автоисправления HealthReport (кроме MELT_* — те на THREAD_LANE_HEAVY_RENDER)
         const val THREAD_LANE_STEM_JOBS = 2 // премиум-фича «Создать минусовку» (StemJob) — свой лейн, чтобы не блокировать и не блокироваться обычным пайплайном выпуска песен
 
+        // KARAOKE-480 (спека 800): два выделенных lane для загрузки Яндекс.Музыки.
+        // Один lane = один поток = serial execution; два lane дают максимум 2
+        // одновременно загружаемых альбома (треки внутри альбома — последовательно),
+        // не занимая и не блокируя существующие lane 0/-1/-2/1/2.
+        const val THREAD_LANE_YANDEX_MUSIC_A = 3
+        const val THREAD_LANE_YANDEX_MUSIC_B = 4
+
         fun getDiff(procA: KaraokeProcess?): List<RecordDiff> {
             val result: MutableList<RecordDiff> = mutableListOf()
             if (procA != null) {

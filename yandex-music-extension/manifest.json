@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Karaoke Yandex Music Downloader",
+  "version": "1.0.0",
+  "description": "Скачивание музыкальных треков Яндекс.Музыки в lossless с текущей страницы (OAuth implicit, без сервера Karaoke)",
+  "permissions": ["storage", "downloads", "offscreen", "tabs"],
+  "host_permissions": [
+    "https://music.yandex.ru/*",
+    "https://api.music.yandex.ru/*",
+    "https://api.music.yandex.net/*",
+    "https://avatars.yandex.net/*",
+    "https://oauth.yandex.ru/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://music.yandex.ru/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["page-hook.js"],
+      "matches": ["https://music.yandex.ru/*"]
+    }
+  ]
+}

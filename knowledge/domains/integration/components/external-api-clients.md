@@ -489,3 +489,27 @@ VK/Telegram держат in-memory состояние режима прокси 
   `VkAutoPublishScheduler`, `VkPhotoUploadClient`) конвертируют сетевую ошибку
   в `SEND_FAILED` / transient.
 - **Pass 345** (2026-09-09): Initial. Автор: agent (Karaoke).
+
+## 15. `YandexMusicApiClient`
+
+**Файл**: `karaoke-app/.../services/yandexmusic/YandexMusicApiClient.kt`.
+
+Клиент внутреннего API Яндекс.Музыки (research-470/472):
+- metadata (anonymous): `https://api.music.yandex.ru` — `GET /artists/{ymId}/direct-albums`
+  (пагинация по `pager`), `GET /albums/{albumId}/with-tracks`;
+- download (OAuth): `https://api.music.yandex.net` — `GET /get-file-info` с
+  `Authorization: OAuth <token>`, HMAC-SHA256-подписью (`ts+trackId+quality+codecs без
+  запятых+transport`, base64 без `=`) и заголовком
+  `X-Yandex-Music-Client: YandexMusicDesktopAppWindows/<версия>`, плюс скачивание
+  предподписанных медиа-URL. Ключ подписи/версия — в `YandexMusicConfig`.
+
+Классификация: 401 → `AUTH_REQUIRED` (без повторов); 429/5xx/сеть — ограниченные повторы
+с backoff (учитывается `Retry-After`); 404/пустые urls → `UNAVAILABLE`; 200 `preview`/lossy
+→ `NO_LOSSLESS` (не успех); 403/404/410 на медиа-URL → `EXPIRED_LINK` (повторный
+`get-file-info`); успех — только `quality=lossless` и `codec ∈ {flac, flac-mp4}`.
+Скачивание медиа перебирает все зеркала `urls[]` (при `EXPIRED_LINK`/`RETRYABLE`/
+`UNAVAILABLE` переходит к следующему), затем ограниченно повторяет `get-file-info`.
+Таймаут чтения медиа — `MEDIA_READ_TIMEOUT_MS` (5 мин), метаданные — `READ_TIMEOUT_MS`
+(30 с).
+Токен/подписанные URL/ключ расшифровки не логируются. Тесты — на локальном fake
+HTTP-сервере (JDK `HttpServer`). Подробнее — `knowledge/product/features/yandex-music-downloader.md`.

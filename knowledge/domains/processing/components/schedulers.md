@@ -469,3 +469,13 @@ Environment). Решение — паттерн `fixedDelay` (хардкод) + 
 - **Pass 485** (2026-09-27, spec `485-knowledge-domain-processing`): секции приведены к шаблону компонента. Автор: agent (Karaoke).
 - **Pass 344** (2026-09-09): Initial. Прецедент: задачи #65, #69 +
   общий Knowledge-аудит. Автор: agent (Karaoke).
+
+## KARAOKE-480 (спека 800): YandexMusicDownloadScheduler
+
+Отдельный `@Scheduled(fixedDelay = 60_000L)`-класс `YandexMusicDownloadScheduler`
+(`services/yandexmusic/`). Внутри — ручная проверка `KaraokeProperties`:
+`yandexMusicPeriodicCheck` (по умолчанию false) и `now - lastRun >= intervalMinutes*60_000`
+(`yandexMusicPeriodicCheckIntervalMinutes`, по умолчанию 60); `AtomicBoolean` защищает от
+наложения тиков. Обходит всех `Author.watched` с непустым `ymId` (без фильтра `skip`) через
+`YandexMusicAlbumService.checkAuthor`; ошибка одного автора логируется и не прерывает цикл.
+Не заменяет `checkLastAlbum` (тот остаётся отдельным триггером со своим тумблером/бэкоффом).

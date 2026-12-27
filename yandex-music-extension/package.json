@@ -1,0 +1,10 @@
+{
+  "name": "karaoke-yandex-music-extension",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "MV3-расширение скачивания треков Яндекс.Музыки (без сборки и внешних зависимостей)",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

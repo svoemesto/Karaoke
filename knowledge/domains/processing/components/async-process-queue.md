@@ -500,3 +500,22 @@ Per-process force-stop в коде нет: остановка адресуетс
 строкой `allow` в `/etc/nginx/nginx.conf` и `/etc/nginx/sites-enabled/80to8897`.
 Подробности — `knowledge/guidelines/runbooks/prod-config-delivery.md` §8 и
 `knowledge/product/features/admin-ip-allowlist.md`.
+
+## KARAOKE-480 (спека 800): скачивание Яндекс.Музыки
+
+Добавлен тип `KaraokeProcessTypes.YANDEX_MUSIC_DOWNLOAD` и два выделенных lane
+`THREAD_LANE_YANDEX_MUSIC_A = 3` / `THREAD_LANE_YANDEX_MUSIC_B = 4` в `KaraokeProcess`.
+Одна задача = один альбом: одношаговый кортеж
+`["runFunctionWithArgs","yandexMusicDownload","albumId=<id>","authorId=<id>"]`, `songId=0`.
+Два lane дают максимум 2 работающих задачи-альбома (треки внутри — последовательно) и не
+занимают существующие lane 0/-1/-2/1/2. Прогресс пишется через callback в `percentage`.
+Итог задачи (`downloaded/skipped/failed/total` + причина) передаётся из executor воркеру
+callback'ом и пишется в `process_description`; `DONE` только при отсутствии
+`ERROR`-треков/фатальных ошибок, иначе `ERROR` (сбой одного трека не отменяет остальные).
+Single-flight по альбому — атомарный: короткая транзакция под
+`pg_advisory_xact_lock` (`hashtextextended('yandex_music:album:'||albumId,0)`) с точным
+разбором `process_args` (никаких LIKE-подстрок). Ветка dispatch — в
+`KaraokeProcessWorker.executeStep()`; `runFunctionWithArgs` — ветка `"yandexMusicDownload"`.
+Восстановление после рестарта — существующий `setWorkingToWaiting` + track-level claim
+(`DOWNLOADING`, `process_id`, `claimed_at` в реестре) с перезахватом claim умершего
+процесса. Детали: `knowledge/product/features/yandex-music-downloader.md`.

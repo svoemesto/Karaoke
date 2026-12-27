@@ -26,6 +26,7 @@ import PublishTemplatesView from '../views/PublishTemplatesView.vue'
 import SubscriptionsView from '../views/SubscriptionsView.vue'
 import ListeningHistoryView from '../views/ListeningHistoryView.vue'
 import ShareLinksView from '../views/ShareLinksView.vue'
+import YandexMusicView from '../views/YandexMusicView.vue'
 
 const routes = [
   {
@@ -162,6 +163,11 @@ const routes = [
     path: '/sharelinks',
     name: 'sharelinks',
     component: ShareLinksView,
+  },
+  {
+    path: '/yandex-music',
+    name: 'yandex-music',
+    component: YandexMusicView,
   },
 ]
 

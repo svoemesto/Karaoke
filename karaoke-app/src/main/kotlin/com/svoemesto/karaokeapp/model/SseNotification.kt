@@ -69,5 +69,39 @@ data class SseNotification(
             SseNotification(SseNotificationType.HEALTH_REPORT_WAITING_POOL_SIZE, message)
 
         fun monitorAlerts(alerts: List<MonitorAlertDto>): SseNotification = SseNotification(SseNotificationType.MONITOR_ALERTS, alerts)
+
+        /**
+         * KARAOKE-480 (спека 800, FR-022): событие завершения/ошибки задачи скачивания
+         * альбома Яндекс.Музыки. Payload — `contracts/api-admin.md` (SSE).
+         *
+         * @see knowledge/product/features/yandex-music-downloader.md
+         */
+        fun yandexMusicAlbum(
+            albumId: Long,
+            authorId: Long,
+            authorName: String,
+            albumTitle: String,
+            status: String,
+            downloaded: Int,
+            skipped: Int,
+            failed: Int,
+            total: Int,
+            message: String = "",
+        ): SseNotification =
+            SseNotification(
+                SseNotificationType.YANDEX_MUSIC_DOWNLOAD,
+                mapOf(
+                    "albumId" to albumId,
+                    "authorId" to authorId,
+                    "authorName" to authorName,
+                    "albumTitle" to albumTitle,
+                    "status" to status,
+                    "downloaded" to downloaded,
+                    "skipped" to skipped,
+                    "failed" to failed,
+                    "total" to total,
+                    "message" to message,
+                ),
+            )
     }
 }

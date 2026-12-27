@@ -230,3 +230,12 @@ description, short_description, warning, ready_songs_count, total_songs_count
   Решение 6 (канонический набор/порядок колонок recordhash авторов);
   каталог дополнен 46 и 51.
 - **Pass 381** (2026-09-09): Initial. Автор: agent (Karaoke).
+
+## KARAOKE-480 (спека 800): миграция 62
+
+| Файл | LOCAL | PROD | Что делает |
+|---|---|---|---|
+| `deploy/karaoke-db/62_yandex_music.sql` | применять вручную на LOCAL-БД admin-машины | не требуется | `tbl_yandex_music_known_albums` и `tbl_yandex_music_tracks` (локальные, не в sync): `UNIQUE(track_id)`, статусы `DOWNLOADING/DOWNLOADED/SKIPPED/ERROR`, claim-поля `process_id`/`claimed_at`, `recordhash`-триггеры |
+
+Файл идемпотентный, пригоден для initdb-цепочки `deploy/karaoke-db/`; применять вручную
+(`psql -f`). На прод-БД не обязателен: `karaoke-app` на прод не разворачивается.

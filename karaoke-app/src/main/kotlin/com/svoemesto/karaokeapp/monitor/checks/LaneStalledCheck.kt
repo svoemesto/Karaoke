@@ -104,6 +104,8 @@ object LaneStalledCheck : MonitorCheck {
             KaraokeProcess.THREAD_LANE_REMOTE_STORE_UPLOAD -> "загрузка в хранилище"
             KaraokeProcess.THREAD_LANE_HEALTH_REPORT -> "автоисправление HealthReport"
             KaraokeProcess.THREAD_LANE_STEM_JOBS -> "премиум-стемы"
+            KaraokeProcess.THREAD_LANE_YANDEX_MUSIC_A -> "скачивание Яндекс.Музыки A"
+            KaraokeProcess.THREAD_LANE_YANDEX_MUSIC_B -> "скачивание Яндекс.Музыки B"
             else -> "лейн $threadId"
         }
 }

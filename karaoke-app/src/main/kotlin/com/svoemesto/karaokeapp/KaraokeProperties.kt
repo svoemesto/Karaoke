@@ -671,6 +671,23 @@ val listKaraokeProperties =
         ),
         KaraokeProperty(key = "monitoringRemoteSettingsSync", defaultValue = false, description = "Мониторинг sync-записей в удаленной БД"),
         KaraokeProperty(key = "checkLastAlbum", defaultValue = false, description = "Искать альбомы авторов в Яндекс.Музыке"),
+        // KARAOKE-480 (спека 800, FR-011/FR-027/FR-029): настройки скачивания Яндекс.Музыки.
+        // Дефолты: авто-скачивание выкл, периодическая проверка выкл, интервал 60 минут.
+        KaraokeProperty(
+            key = "yandexMusicAutoDownload",
+            defaultValue = false,
+            description = "Авто-скачивание новых альбомов наблюдаемых авторов из Яндекс.Музыки (lossless)",
+        ),
+        KaraokeProperty(
+            key = "yandexMusicPeriodicCheck",
+            defaultValue = false,
+            description = "Отдельная периодическая проверка новых альбомов Яндекс.Музыки (не заменяет checkLastAlbum)",
+        ),
+        KaraokeProperty(
+            key = "yandexMusicPeriodicCheckIntervalMinutes",
+            defaultValue = 60,
+            description = "Интервал отдельной периодической проверки новых альбомов Яндекс.Музыки, минуты (>=1)",
+        ),
         KaraokeProperty(
             key = "vpnHomeCountry",
             defaultValue = "RU",

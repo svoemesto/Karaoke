@@ -202,7 +202,7 @@ class YandexMusicApiClient(
                 .build()
         val fileResponse = httpClient.send(fileRequest, HttpResponse.BodyHandlers.ofByteArray())
         if (fileResponse.statusCode() !in 200..299) return null
-        val text = String(fileResponse.body(), StandardCharsets.UTF_8).trim()
+        val text = String(fileResponse.body(), StandardCharsets.UTF_8).removePrefix("\uFEFF").trim()
         return text.ifBlank { null }
     }
 

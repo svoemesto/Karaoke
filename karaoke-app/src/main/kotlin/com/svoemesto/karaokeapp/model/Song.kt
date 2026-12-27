@@ -9874,7 +9874,7 @@ class Song(
                 if (!file.isFile) continue
                 val text =
                     try {
-                        file.readText(Charsets.UTF_8).trim()
+                        file.readText(Charsets.UTF_8).removePrefix("\uFEFF").trim()
                     } catch (_: Exception) {
                         continue
                     }

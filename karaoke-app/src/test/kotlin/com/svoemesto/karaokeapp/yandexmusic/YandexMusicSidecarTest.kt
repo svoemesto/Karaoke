@@ -30,7 +30,7 @@ class YandexMusicSidecarTest {
     ) {
         val raw = "2006 (01) [7Б] - Появись!"
         val sanitized = "2006 (01) [7Б] - Появись_"
-        Files.writeString(dir.resolve("$raw.songtext"), "Текст из Яндекса")
+        Files.writeString(dir.resolve("$raw.songtext"), "\uFEFFТекст из Яндекса")
         assertEquals("Текст из Яндекса", Song.readSongtextSidecar(dir.toString(), raw, sanitized))
 
         Files.delete(dir.resolve("$raw.songtext"))

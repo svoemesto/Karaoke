@@ -82,13 +82,13 @@ export default {
   },
   computed: {
     authors() {
-      return this.$store.state.ymAuthors || []
+      return this.$store.getters.ymAuthors || []
     },
     albums() {
-      return this.$store.state.ymAlbums || []
+      return this.$store.getters.ymAlbums || []
     },
     busy() {
-      return this.$store.state.ymBusy
+      return this.$store.getters.ymBusy
     },
   },
   methods: {

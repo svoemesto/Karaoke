@@ -55,10 +55,10 @@ export default {
   },
   computed: {
     downloads() {
-      return this.$store.state.ymDownloads || []
+      return this.$store.getters.ymDownloads || []
     },
     busy() {
-      return this.$store.state.ymBusy
+      return this.$store.getters.ymBusy
     },
     hasActive() {
       return this.downloads.some((d) => d.status === 'WORKING' || d.status === 'QUEUED')

@@ -58,13 +58,13 @@ export default {
   },
   computed: {
     token() {
-      return this.$store.state.ymState.token || { status: 'MISSING', message: '', instruction: '' }
+      return this.$store.getters.ymToken || { status: 'MISSING', message: '', instruction: '' }
     },
     settings() {
-      return this.$store.state.ymState.settings || {}
+      return this.$store.getters.ymSettings || {}
     },
     busy() {
-      return this.$store.state.ymBusy
+      return this.$store.getters.ymBusy
     },
     tokenLabel() {
       switch (this.token.status) {

@@ -35,10 +35,10 @@ export default {
   },
   computed: {
     error() {
-      return this.$store.state.ymError
+      return this.$store.getters.ymError
     },
     notice() {
-      return this.$store.state.ymNotice
+      return this.$store.getters.ymNotice
     },
   },
   mounted() {

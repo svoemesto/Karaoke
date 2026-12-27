@@ -399,7 +399,8 @@ class YandexMusicDownloadService(
 
     /**
      * Единое правило автора для имён файлов и каталога обложки (`contracts/file-layout.md` §2):
-     * `track.artists[0]` → `album.artists[0]` → имя наблюдаемого автора.
+     * автор, для которого запрошена загрузка (наблюдаемый/выбранный автор), независимо от
+     * порядка исполнителей в альбоме; при пустом имени — `track.artists[0]` → `album.artists[0]`.
      *
      * @see knowledge/product/features/yandex-music-downloader.md
      */
@@ -408,11 +409,12 @@ class YandexMusicDownloadService(
         track: YandexMusicTrackInfo?,
         authorName: String,
     ): String =
-        track
-            ?.artists
-            ?.firstOrNull()
-            ?.name
-            ?.takeIf { it.isNotBlank() }
+        authorName.takeIf { it.isNotBlank() }
+            ?: track
+                ?.artists
+                ?.firstOrNull()
+                ?.name
+                ?.takeIf { it.isNotBlank() }
             ?: album.artists
                 .firstOrNull()
                 ?.name

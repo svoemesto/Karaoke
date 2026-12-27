@@ -46,15 +46,11 @@ object YandexMusicConfig {
     /** Кодеки, которые считаются успешной lossless-загрузкой. */
     val LOSSLESS_SUCCESS_CODECS: Set<String> = setOf("flac", "flac-mp4")
 
-    /** Расширения по фактическому кодеку ответа (FR-023). */
-    fun extensionForCodec(codec: String): String =
-        when (codec.lowercase()) {
-            "flac" -> "flac"
-            "flac-mp4", "aac-mp4", "he-aac-mp4" -> "m4a"
-            "mp3" -> "mp3"
-            "aac", "he-aac" -> "aac"
-            else -> "bin"
-        }
+    /**
+     * Итоговый формат файла приложения: после загрузки lossless-контейнер
+     * конвертируется в нативный FLAC (FR-015/FR-023).
+     */
+    const val FINAL_AUDIO_CODEC: String = "flac"
 
     /** Размер обложки, подставляемый вместо `%%` в `coverUri`. */
     const val COVER_SIZE: String = "1000x1000"

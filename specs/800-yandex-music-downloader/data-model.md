@@ -62,7 +62,7 @@
 | `file_path` | `varchar(1024)` | NOT NULL DEFAULT '' | Путь ОТНОСИТЕЛЬНО корня `/sm-karaoke/work/yandex-music/` |
 | `status` | `varchar(32)` | NOT NULL | `DOWNLOADING` / `DOWNLOADED` / `SKIPPED` / `ERROR` (CHECK) |
 | `reason` | `text` | NULL | Причина пропуска/ошибки (без секретов) |
-| `codec` | `varchar(32)` | NOT NULL DEFAULT '' | Фактический кодек (`flac`, `flac-mp4`, ...) |
+| `codec` | `varchar(32)` | NOT NULL DEFAULT '' | Фактический кодек итогового файла (в приложении после конвертации — `flac`) |
 | `file_size` | `bigint` | NOT NULL DEFAULT 0 | Размер итогового файла, байт |
 | `downloaded_at` | `timestamp` | NULL | Время успешной загрузки |
 | `updated_at` | `timestamp` | NOT NULL DEFAULT now() | Время последнего изменения записи |
@@ -79,8 +79,8 @@
 Сущность Kotlin: `model/YandexMusicTrack.kt` (`KaraokeDbTable`).
 
 Правила:
-- `status = DOWNLOADED` ставится ТОЛЬКО после успешной проверки файла (ffprobe/формат)
-  и атомарного переноса под итоговое имя;
+- `status = DOWNLOADED` ставится ТОЛЬКО после успешной проверки файла (ffprobe/формат),
+  конвертации в нативный FLAC (приложение) и атомарного переноса под итоговое имя;
 - `SKIPPED` — трек осознанно пропущен (нет lossless, недоступен в регионе, не музыка);
   `reason` заполнен, `downloaded_at` NULL;
 - `ERROR` — сбой загрузки трека (сеть/повреждение/диск); `reason` заполнен;
@@ -110,7 +110,8 @@
   - Claim владельца, совпадающего с текущим процессом, считается своим (продолжение
     после рестарта); владелец-чужой активный → skip.
 - Вне транзакции выполняются `get-file-info`, скачивание, расшифровка, `ffprobe`,
-  атомарный перенос; после результата — короткая транзакция: статус
+  конвертация в нативный FLAC (как при импорте из папки) и атомарный перенос; после
+  результата — короткая транзакция: статус
   `DOWNLOADED`/`SKIPPED`/`ERROR`, соответствующие поля/`reason`, снять claim
   (`process_id = 0`, `claimed_at = NULL`), commit.
 - Глобальный дедуп по `track_id` сохраняется: `UNIQUE(track_id)` и один итоговый файл

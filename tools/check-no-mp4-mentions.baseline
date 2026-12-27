@@ -113,7 +113,6 @@ karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/Yandex
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicConfig.kt:6bc8a3ad08bc3c10  # const val LOSSLESS_CODECS: String = "flac,flac-mp4,aac-mp4,he-aac-mp4,aac,he-aac,mp3"
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicConfig.kt:7bc6983f9b506086  # * Константы и лимиты подсистемы скачивания Яндекс.Музыки (спека 800, KARAOKE-480).
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicConfig.kt:aeaa24c96db67d9e  # val LOSSLESS_SUCCESS_CODECS: Set<String> = setOf("flac", "flac-mp4")
-karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicConfig.kt:e42163ba67a249c2  # "flac-mp4", "aac-mp4", "he-aac-mp4" -> "m4a"
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicCrypto.kt:268d8e191cf49ff4  # "flac-mp4" -> detectContainer(data) == AudioContainer.MP4
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicCrypto.kt:6027fb1abe5e1383  # * контейнер (FLAC/MP4/MP3) до регистрации успешной загрузки.
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicCrypto.kt:7f91eaff60aa6581  # MP4,
@@ -135,6 +134,13 @@ karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/services/PlayerMp4MuxExitCo
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicApiClientTest.kt:2fecf303d9508c11  # """{"result":{"downloadInfo":{"trackId":"111","quality":"lossless","codec":"flac-mp4","bitrate":0,"transport":"encraw...
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicApiClientTest.kt:7889ebd7975a9cf5  # """{"result":{"downloadInfo":{"trackId":"111","quality":"lossless","codec":"aac-mp4","bitrate":192,"transport":"encra...
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicApiClientTest.kt:fb741810952dcc7f  # assertEquals("flac-mp4", result.codec)
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicConvertTest.kt:07aad01cf825e920  # assertEquals(AudioContainer.MP4, YandexMusicCrypto.detectContainer(Files.readAllBytes(source)))
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicConvertTest.kt:3d43ed50235a1ad6  # fun `FLAC внутри MP4 конвертируется в нативный FLAC`() {
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicConvertTest.kt:477d7d22dbfa12fb  # val source = dir.resolve("source.mp4")
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicConvertTest.kt:79c9ccdf9b5808ae  # Files.deleteIfExists(dir.resolve("source.mp4"))
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicConvertTest.kt:7bcdf4f77565124c  # fun `flac-mp4 требует конвертации, нативный flac - нет`() {
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicConvertTest.kt:8041481de92885a2  # "mp4",
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicConvertTest.kt:eeeca7cb1da1af84  # assertTrue(YandexMusicDownloadService.needsFlacConversion("flac-mp4"))
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicCryptoTest.kt:368548c98c4fe571  # val mp4 =
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicCryptoTest.kt:3ed5f6d6b441fbfb  # assertFalse(YandexMusicCrypto.isLosslessContainer("aac-mp4", mp4))
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicCryptoTest.kt:6e92c414c4292896  # assertFalse(YandexMusicCrypto.isLosslessContainer("flac", mp4))

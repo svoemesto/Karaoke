@@ -7,8 +7,8 @@
 
     <YandexMusicSettingsPanel />
     <YandexMusicManualPanel />
-    <YandexMusicDownloadsPanel />
     <YandexMusicLinksPanel />
+    <YandexMusicDownloadsPanel />
 
     <div class="ym-hint">
       Задачи загрузки видны в общей очереди <router-link to="/processes">«Процессы»</router-link>

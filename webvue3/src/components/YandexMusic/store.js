@@ -10,6 +10,20 @@ import { promisedXMLHttpRequest } from '../../lib/utils.js'
  */
 const defaultToken = () => ({ status: 'MISSING', message: '', instruction: '' })
 const defaultSettings = () => ({ autoDownload: false, periodicCheck: false, intervalMinutes: 60 })
+const mapYmDownloadState = (status) => {
+  switch (status) {
+    case 'QUEUED':
+    case 'WORKING':
+      return 'active'
+    case 'DONE':
+      return 'downloaded'
+    case 'PARTIAL':
+    case 'ERROR':
+      return 'error'
+    default:
+      return null
+  }
+}
 
 export default {
   state: {
@@ -96,6 +110,21 @@ export default {
     },
     setYmDownloads(state, value) {
       state.ymDownloads = value || []
+    },
+    syncYmAlbumStates(state, downloads) {
+      if (!state.ymAlbums.length || !downloads.length) return
+      const byAlbumId = new Map(downloads.map((item) => [item.albumId, item]))
+      state.ymAlbums = state.ymAlbums.map((album) => {
+        const summary = byAlbumId.get(album.albumId)
+        if (!summary) return album
+        const downloadState = mapYmDownloadState(summary.status)
+        return {
+          ...album,
+          downloadState: downloadState || album.downloadState,
+          processId: summary.processId ?? album.processId,
+          localAlbumId: summary.localAlbumId ?? null,
+        }
+      })
     },
     setYmLinkAlbums(state, value) {
       state.ymLinkAlbums = value || []
@@ -249,7 +278,9 @@ export default {
           method: 'GET',
           url: '/api/yandex-music/downloads',
         })
-        commit('setYmDownloads', JSON.parse(data).albums || [])
+        const albums = JSON.parse(data).albums || []
+        commit('setYmDownloads', albums)
+        commit('syncYmAlbumStates', albums)
       } catch (e) {
         commit('setYmError', `Не удалось загрузить сводку: ${e.message || e}`)
       }

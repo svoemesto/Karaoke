@@ -41,3 +41,25 @@ describe('KARAOKE-480: компоненты читают Vuex-модуль че�
     assert.match(VIEW, /this\.\$store\.getters\.ymNotice/)
   })
 })
+
+describe('KARAOKE-480: статус ручной панели обновляется из сводки загрузок', () => {
+  test('активный/завершённый/ошибочный статус и привязка синхронизируются', async () => {
+    const store = (await import('../store.js')).default
+    const state = {
+      ymAlbums: [
+        { albumId: 1, downloadState: 'idle', baseline: true, processId: null },
+        { albumId: 2, downloadState: 'idle', baseline: true, processId: null },
+        { albumId: 3, downloadState: 'idle', baseline: true, processId: null },
+      ],
+    }
+    store.mutations.syncYmAlbumStates(state, [
+      { albumId: 1, status: 'DONE', processId: 11, localAlbumId: 101 },
+      { albumId: 2, status: 'WORKING', processId: 12, localAlbumId: null },
+      { albumId: 3, status: 'ERROR', processId: 13, localAlbumId: null },
+    ])
+    assert.equal(state.ymAlbums[0].downloadState, 'downloaded')
+    assert.equal(state.ymAlbums[0].localAlbumId, 101)
+    assert.equal(state.ymAlbums[1].downloadState, 'active')
+    assert.equal(state.ymAlbums[2].downloadState, 'error')
+  })
+})

@@ -38,6 +38,13 @@ class YandexMusicAlbumServiceTest {
     }
 
     @Test
+    fun `список найденных альбомов - год и id по убыванию`() {
+        val albums = listOf(album(10, 2020), album(7, 2024), album(9, 2024), album(8, 2023))
+        val sorted = albums.sortedWith(YandexMusicAlbumService.ALBUM_LIST_ORDER)
+        assertEquals(listOf(9L, 7L, 8L, 10L), sorted.map { it.id })
+    }
+
+    @Test
     fun `точное извлечение albumId из process_args - 1 не равно 12`() {
         val args1 = """[["runFunctionWithArgs","yandexMusicDownload","albumId=1","authorId=5"]]"""
         val args12 = """[["runFunctionWithArgs","yandexMusicDownload","albumId=12","authorId=5"]]"""

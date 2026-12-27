@@ -84,6 +84,8 @@ lossless для админ-машины и ручное скачивание с 
   `OK`/`MISSING`/`INVALID`/`UNAUTHORIZED`; значение не логируется/не показывается.
 - **Админка**: `YandexMusicController` (`/api/yandex-music`) и `webvue3`-страница
   `/yandex-music`; SSE-тип `YANDEX_MUSIC_DOWNLOAD` шлётся при завершении/ошибке задачи.
+  Список найденных альбомов автора упорядочен по году по убыванию, внутри одного
+  года — по `albumId` по убыванию.
   Коды ошибок API — по контракту (`INVALID_REQUEST`, `NOT_FOUND`, `TOKEN_REQUIRED`,
   `UPSTREAM_UNAVAILABLE`; плюс контрактные `NOT_MUSIC_ALBUM`/`INVALID_ALBUM_REF`).
   `downloadSummary`: `total` — сумма всех строк реестра по альбому (включая

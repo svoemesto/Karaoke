@@ -25,6 +25,11 @@ export default {
     ymAlbums: [],
     ymCheckAuthor: null,
     ymDownloads: [],
+    ymLinkAlbums: [],
+    ymLinkAlbum: null,
+    ymLinkTracks: [],
+    ymLocalAlbumOptions: [],
+    ymLocalSongOptions: [],
     ymBusy: false,
     ymError: null,
     ymNotice: null,
@@ -51,6 +56,21 @@ export default {
     ymDownloads(state) {
       return state.ymDownloads
     },
+    ymLinkAlbums(state) {
+      return state.ymLinkAlbums
+    },
+    ymSelectedLinkAlbum(state) {
+      return state.ymLinkAlbum
+    },
+    ymLinkTracks(state) {
+      return state.ymLinkTracks
+    },
+    ymLocalAlbumOptions(state) {
+      return state.ymLocalAlbumOptions
+    },
+    ymLocalSongOptions(state) {
+      return state.ymLocalSongOptions
+    },
     ymBusy(state) {
       return state.ymBusy
     },
@@ -76,6 +96,21 @@ export default {
     },
     setYmDownloads(state, value) {
       state.ymDownloads = value || []
+    },
+    setYmLinkAlbums(state, value) {
+      state.ymLinkAlbums = value || []
+    },
+    setYmLinkAlbum(state, value) {
+      state.ymLinkAlbum = value || null
+    },
+    setYmLinkTracks(state, value) {
+      state.ymLinkTracks = value || []
+    },
+    setYmLocalAlbumOptions(state, value) {
+      state.ymLocalAlbumOptions = value || []
+    },
+    setYmLocalSongOptions(state, value) {
+      state.ymLocalSongOptions = value || []
     },
     setYmBusy(state, value) {
       state.ymBusy = value
@@ -217,6 +252,139 @@ export default {
         commit('setYmDownloads', JSON.parse(data).albums || [])
       } catch (e) {
         commit('setYmError', `Не удалось загрузить сводку: ${e.message || e}`)
+      }
+    },
+    async loadYmLinkAlbums({ commit, state }, authorId) {
+      try {
+        const query = authorId ? `?authorId=${encodeURIComponent(authorId)}` : ''
+        const data = await promisedXMLHttpRequest({
+          method: 'GET',
+          url: `/api/yandex-music/albums${query}`,
+        })
+        const albums = JSON.parse(data).albums || []
+        commit('setYmLinkAlbums', albums)
+        if (state.ymLinkAlbum) {
+          const refreshed = albums.find(
+            (a) =>
+              a.authorId === state.ymLinkAlbum.authorId && a.albumId === state.ymLinkAlbum.albumId,
+          )
+          if (refreshed) commit('setYmLinkAlbum', refreshed)
+        }
+        commit('setYmError', null)
+      } catch (e) {
+        commit(
+          'setYmError',
+          `Не удалось загрузить альбомы для привязки: ${e.responseBody || e.message || e}`,
+        )
+      }
+    },
+    async ymLinkAlbum({ dispatch, commit }, { authorId, albumId, localAlbumId }) {
+      try {
+        await promisedXMLHttpRequest({
+          method: 'POST',
+          url: `/api/yandex-music/albums/${albumId}/link`,
+          body: { authorId, localAlbumId },
+        })
+        commit('setYmNotice', `Альбом ${albumId} привязан к локальному альбому #${localAlbumId}`)
+        await dispatch('loadYmLinkAlbums', authorId)
+        await dispatch('loadYmDownloads')
+        return true
+      } catch (e) {
+        commit('setYmError', `Не удалось привязать альбом: ${e.responseBody || e.message || e}`)
+        return false
+      }
+    },
+    async ymUnlinkAlbum({ dispatch, commit }, { authorId, albumId }) {
+      try {
+        await promisedXMLHttpRequest({
+          method: 'POST',
+          url: `/api/yandex-music/albums/${albumId}/unlink`,
+          body: { authorId },
+        })
+        commit('setYmNotice', `Альбом ${albumId} отвязан`)
+        await dispatch('loadYmLinkAlbums', authorId)
+        await dispatch('loadYmDownloads')
+        return true
+      } catch (e) {
+        commit('setYmError', `Не удалось отвязать альбом: ${e.responseBody || e.message || e}`)
+        return false
+      }
+    },
+    async loadYmAlbumTracks({ commit, state }, { authorId, albumId }) {
+      try {
+        const data = await promisedXMLHttpRequest({
+          method: 'GET',
+          url: `/api/yandex-music/albums/${albumId}/tracks?authorId=${encodeURIComponent(authorId)}`,
+        })
+        const album =
+          state.ymLinkAlbums.find((a) => a.albumId === albumId && a.authorId === authorId) || null
+        commit('setYmLinkAlbum', album)
+        commit('setYmLinkTracks', JSON.parse(data).tracks || [])
+        commit('setYmLocalSongOptions', [])
+        commit('setYmError', null)
+      } catch (e) {
+        commit('setYmError', `Не удалось загрузить треки: ${e.responseBody || e.message || e}`)
+      }
+    },
+    async ymLinkTrack({ dispatch, commit }, { authorId, albumId, trackId, localSongId }) {
+      try {
+        await promisedXMLHttpRequest({
+          method: 'POST',
+          url: `/api/yandex-music/tracks/${trackId}/link`,
+          body: { localSongId },
+        })
+        commit('setYmNotice', `Трек ${trackId} привязан к песне #${localSongId}`)
+        await dispatch('loadYmAlbumTracks', { authorId, albumId })
+        return true
+      } catch (e) {
+        commit('setYmError', `Не удалось привязать трек: ${e.responseBody || e.message || e}`)
+        return false
+      }
+    },
+    async ymUnlinkTrack({ dispatch, commit }, { authorId, albumId, trackId }) {
+      try {
+        await promisedXMLHttpRequest({
+          method: 'POST',
+          url: `/api/yandex-music/tracks/${trackId}/unlink`,
+          body: {},
+        })
+        commit('setYmNotice', `Трек ${trackId} отвязан`)
+        await dispatch('loadYmAlbumTracks', { authorId, albumId })
+        return true
+      } catch (e) {
+        commit('setYmError', `Не удалось отвязать трек: ${e.responseBody || e.message || e}`)
+        return false
+      }
+    },
+    async searchYmLocalAlbums({ commit }, { q, authorId }) {
+      try {
+        const params = new URLSearchParams()
+        if (q) params.set('q', q)
+        if (authorId) params.set('authorId', String(authorId))
+        const data = await promisedXMLHttpRequest({
+          method: 'GET',
+          url: `/api/yandex-music/local-albums?${params.toString()}`,
+        })
+        commit('setYmLocalAlbumOptions', JSON.parse(data).albums || [])
+      } catch (e) {
+        commit(
+          'setYmError',
+          `Не удалось найти локальные альбомы: ${e.responseBody || e.message || e}`,
+        )
+      }
+    },
+    async loadYmLocalAlbumSongs({ commit }, localAlbumId) {
+      try {
+        const data = await promisedXMLHttpRequest({
+          method: 'GET',
+          url: `/api/yandex-music/local-albums/${localAlbumId}/songs`,
+        })
+        commit('setYmLocalSongOptions', JSON.parse(data).songs || [])
+      } catch (e) {
+        commit(
+          'setYmError',
+          `Не удалось загрузить песни альбома: ${e.responseBody || e.message || e}`,
+        )
       }
     },
     ymSseUpdate({ commit, dispatch }, data) {

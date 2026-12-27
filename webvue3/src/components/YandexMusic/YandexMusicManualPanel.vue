@@ -36,10 +36,17 @@
             <td :title="album.message">
               {{ downloadStateText(album.downloadState) }}
               <span v-if="album.baseline">(baseline)</span>
+              <span v-if="album.localAlbumId"> · в базе #{{ album.localAlbumId }}</span>
               <span v-if="album.processId"> · задача #{{ album.processId }}</span>
             </td>
             <td>
-              <button class="ym-btn" :disabled="busy" @click="downloadAlbum(album)">Скачать</button>
+              <button
+                class="ym-btn"
+                :disabled="busy || !!album.localAlbumId"
+                @click="downloadAlbum(album)"
+              >
+                {{ album.localAlbumId ? 'Есть в базе' : 'Скачать' }}
+              </button>
             </td>
           </tr>
         </tbody>

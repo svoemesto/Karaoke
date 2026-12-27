@@ -51,6 +51,7 @@ data class YandexMusicAlbumDto(
     val baseline: Boolean,
     val downloadState: String,
     val processId: Long? = null,
+    val localAlbumId: Long? = null,
     val message: String = "",
 )
 
@@ -88,6 +89,9 @@ data class YandexMusicDownloadSummaryDto(
     val total: Int,
     val lastError: String,
     val updatedAt: String,
+    val localAlbumId: Long? = null,
+    val localAlbumName: String = "",
+    val linkedTracks: Int = 0,
 )
 
 /**
@@ -109,4 +113,60 @@ data class YandexMusicSettingsRequest(
 data class YandexMusicResolveDownloadRequest(
     val ref: String? = null,
     val authorId: Long? = null,
+)
+
+/**
+ * Известный Яндекс-альбом с состоянием привязки к каталогу (спека 805).
+ *
+ * @see knowledge/product/features/yandex-music-downloader.md
+ */
+data class YandexMusicKnownAlbumLinkDto(
+    val authorId: Long,
+    val albumId: Long,
+    val title: String,
+    val year: Int,
+    val baseline: Boolean,
+    val localAlbumId: Long? = null,
+    val localAlbumName: String = "",
+    val localAuthorName: String = "",
+    val downloadedTracks: Int = 0,
+    val linkedTracks: Int = 0,
+)
+
+/**
+ * Зарегистрированный Яндекс-трек с состоянием привязки к каталогу (спека 805).
+ */
+data class YandexMusicTrackLinkDto(
+    val trackId: Long,
+    val title: String,
+    val status: String,
+    val localSongId: Long? = null,
+    val localSongName: String = "",
+)
+
+/** Ручная привязка альбома (спека 805). */
+data class YandexMusicLinkAlbumRequest(
+    val authorId: Long? = null,
+    val localAlbumId: Long? = null,
+)
+
+/** Ручная привязка трека (спека 805). */
+data class YandexMusicLinkTrackRequest(
+    val localSongId: Long? = null,
+)
+
+/** Вариант локального альбома для ручной привязки (спека 805). */
+data class YandexMusicLocalAlbumDto(
+    val id: Long,
+    val name: String,
+    val year: Int,
+    val authorId: Long,
+    val authorName: String,
+)
+
+/** Вариант локальной песни для ручной привязки (спека 805). */
+data class YandexMusicLocalSongDto(
+    val id: Long,
+    val name: String,
+    val trackNumber: Int,
 )

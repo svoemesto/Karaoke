@@ -24,9 +24,11 @@ API `direct-albums` по `album.id`; первый обход автора фик
 десктопным заголовком, проверка фактических `quality`/`codec` (lossless only),
 расшифровка AES-128-CTR (`encraw`), проверка `ffprobe`, автоматическая конвертация в
 нативный FLAC (как при импорте треков из папки: `ffmpeg`, `-compression_level 8`),
-атомарный перенос в
-`/sm-karaoke/work/yandex-music/<автор>/<год> - <альбом>/<год> (<NN>) [<автор>] - <Название>.flac`,
-обложка `cover.jpg`. Реестр `tbl_yandex_music_tracks` (глобальный дедуп по `track.id`) и
+атомарный перенос в `<папка автора каталога>/<год> - <альбом>/<год> (<NN>) [<автор>] - <Название>.flac`
+(для авторов вне каталога — fallback в `/sm-karaoke/work/yandex-music/<автор>/...`),
+обложка `cover.jpg` в том же каталоге. Выбор папки автора и привязка Яндекс-записей
+к каталогу описаны в [yandex-music-catalog-links.md](yandex-music-catalog-links.md).
+Реестр `tbl_yandex_music_tracks` (глобальный дедуп по `track.id`) и
 `tbl_yandex_music_known_albums` — локальные таблицы админ-машины, в sync не входят.
 
 Отдельное браузерное расширение `yandex-music-extension/` (MV3, plain JS, без сборки)
@@ -73,7 +75,8 @@ lossless для админ-машины и ручное скачивание с 
   зеркала `urls[]`, затем ограниченный повторный `get-file-info`), `ffprobe` через
   `runCommand`, конвертация в нативный FLAC тем же способом, что при импорте из папки
   (`ffmpeg -i <src> -compression_level 8 <dst>.flac -y`, исходный временный файл
-  удаляется, результат проверяется `ffprobe`), атомарный перенос из `.tmp`, фиксация
+  удаляется, результат проверяется `ffprobe`), атомарный перенос из временного файла
+  в целевом каталоге (та же ФС), фиксация
   `DOWNLOADED`/`SKIPPED`/`ERROR` со
   снятием claim. Фиксация проверяет, что UPDATE затронул ровно 1 строку: при сбое трек
   не считается успешным, а только что перенесённый целевой файл удаляется (с логом при
@@ -100,6 +103,9 @@ lossless для админ-машины и ручное скачивание с 
   (`DONE` при наличии только `DOWNLOADED`/`SKIPPED` без ошибок, `PARTIAL`/`ERROR` при
   `ERROR`-треках), иначе последний терминальный процесс `DONE`/`ERROR`, иначе `IDLE`;
   `lastError` — причина из реестра или из описания последнего процесса.
+  Панель «Привязка к каталогу» показывает `local_album_id`/`local_song_id`,
+  состояние «в базе / скачано, не добавлено», поиск локальных альбомов и песен,
+  ручные «Привязать»/«Отвязать»; коды `ALREADY_IN_CATALOG`/`INVALID_REQUEST`.
 - **Расширение**: `common/api.js` (metadata/download), `common/naming.js`,
   `common/signing.js`, `common/crypto.js`, `common/storage.js`,
   `common/transfer.js` (IndexedDB для бинарных байт service worker ↔ offscreen),
@@ -137,6 +143,9 @@ lossless для админ-машины и ручное скачивание с 
 - Альбом без музыкальных треков задачу не создаёт (`no_music_tracks`).
 - Никаких токенов/подписанных URL/ключей в логах, UI, БД, ответах API.
 - Тексты песен/теги в файл не встраиваются; автоочистки/ротации нет.
+- Связь с каталогом односторонняя (Яндекс → каталог): `local_album_id` /
+  `local_song_id`, nullable, `ON DELETE SET NULL`; альбом с заполненным
+  `local_album_id` не скачивается автоматически и отклоняется ручным API.
 
 ## Известные ловушки
 
@@ -163,10 +172,13 @@ lossless для админ-машины и ручное скачивание с 
 
 - Спека и план: `specs/800-yandex-music-downloader/spec.md`, `plan.md`, `research.md`,
   `data-model.md`, `contracts/`, `quickstart.md`, `tasks.md`.
+- Следующий шаг: [спека 805](../../../specs/805-yandex-music-catalog-links/spec.md) и
+  [yandex-music-catalog-links.md](yandex-music-catalog-links.md).
 - Код: `karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/`,
   `karaoke-app/.../controllers/YandexMusicController.kt`,
   `karaoke-app/.../model/YandexMusicTrack.kt`, `YandexMusicKnownAlbum.kt`,
-  `deploy/karaoke-db/62_yandex_music.sql`, `webvue3/src/views/YandexMusicView.vue`,
+  `deploy/karaoke-db/62_yandex_music.sql`, `63_yandex_music_catalog_links.sql`,
+  `webvue3/src/views/YandexMusicView.vue`,
   `webvue3/src/components/YandexMusic/`, `yandex-music-extension/`.
 - Runbook токена: [yandex-music-token.md](../../guidelines/runbooks/yandex-music-token.md).
 - Доменные компоненты: `processing/components/async-process-queue.md`,

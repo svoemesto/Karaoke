@@ -74,6 +74,15 @@ class YandexMusicTrack(
     @KaraokeDbTableField(name = "claimed_at")
     var claimedAt: Timestamp? = null
 
+    /**
+     * Локальный трек каталога, соответствующий этому `track.id` Яндекса.
+     *
+     * `null` — нормальное состояние: трек уже скачан, но ещё не добавлен/не привязан
+     * к каталогу (или отсутствует в базе). Связь односторонняя (Яндекс → каталог).
+     */
+    @KaraokeDbTableField(name = "local_song_id")
+    var localSongId: Long? = null
+
     override fun compareTo(other: YandexMusicTrack): Int = compareValuesBy(this, other, { it.trackId })
 
     override fun toDTO(): KaraokeDbTableDto =
@@ -92,6 +101,7 @@ class YandexMusicTrack(
             updatedAt = updatedAt.toString(),
             processId = processId,
             claimedAt = claimedAt?.toString(),
+            localSongId = localSongId,
         )
 
     companion object {
@@ -187,6 +197,7 @@ class YandexMusicTrack(
             e.updatedAt = rs.getTimestamp("updated_at") ?: Timestamp(System.currentTimeMillis())
             e.processId = rs.getLong("process_id")
             e.claimedAt = rs.getTimestamp("claimed_at")
+            e.localSongId = rs.getObject("local_song_id")?.let { (it as Number).toLong() }
             return e
         }
     }
@@ -212,6 +223,7 @@ data class YandexMusicTrackDto(
     val updatedAt: String = "",
     val processId: Long = 0,
     val claimedAt: String? = null,
+    val localSongId: Long? = null,
 ) : Serializable,
     KaraokeDbTableDto {
     override fun fromDto(database: KaraokeConnection): KaraokeDbTable {
@@ -239,6 +251,7 @@ data class YandexMusicTrackDto(
             claimedAt
                 ?.takeIf { it.isNotBlank() }
                 ?.let { runCatching { Timestamp.valueOf(it) }.getOrNull() }
+        e.localSongId = localSongId
         return e
     }
 }

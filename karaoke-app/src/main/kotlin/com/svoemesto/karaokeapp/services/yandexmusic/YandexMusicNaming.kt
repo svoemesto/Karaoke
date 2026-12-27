@@ -59,15 +59,30 @@ object YandexMusicNaming {
         return trimmed.ifEmpty { "_" }
     }
 
-    /** Каталог альбома относительно корня: `<автор>/<год> - <альбом>`. */
-    fun relativeAlbumDir(input: YandexMusicNamingInput): String = albumDir(input.author, input.year, input.albumTitle)
+    /** Каталог альбома относительно корня: `<автор>/<год> - <альбом>` (или без автора). */
+    fun relativeAlbumDir(
+        input: YandexMusicNamingInput,
+        includeAuthorDir: Boolean = true,
+    ): String =
+        if (includeAuthorDir) {
+            albumDir(input.author, input.year, input.albumTitle)
+        } else {
+            albumDirOnly(input.year, input.albumTitle)
+        }
 
     /** Каталог альбома относительно корня: `<автор>/<год> - <альбом>`. */
+    @Suppress("unused")
     fun albumDir(
         author: String,
         year: Int,
         albumTitle: String,
     ): String = "${sanitizeSegment(author)}/$year - ${sanitizeSegment(albumTitle)}"
+
+    /** Каталог альбома без сегмента автора: `<год> - <альбом>` (внутри папки автора). */
+    fun albumDirOnly(
+        year: Int,
+        albumTitle: String,
+    ): String = "$year - ${sanitizeSegment(albumTitle)}"
 
     /** Имя файла без учёта коллизий. */
     fun fileName(input: YandexMusicNamingInput): String {
@@ -86,8 +101,9 @@ object YandexMusicNaming {
     fun relativePath(
         input: YandexMusicNamingInput,
         collisionTrackId: Long? = null,
+        includeAuthorDir: Boolean = true,
     ): String {
-        val dir = relativeAlbumDir(input)
+        val dir = relativeAlbumDir(input, includeAuthorDir)
         val ext = sanitizeExtension(input.extension)
         val author = sanitizeSegment(input.author)
         val title = sanitizeSegment(input.trackTitle) + (input.version?.takeIf { it.isNotBlank() }?.let { " (${sanitizeSegment(it)})" } ?: "")
@@ -97,7 +113,10 @@ object YandexMusicNaming {
     }
 
     /** Относительный путь обложки альбома. */
-    fun coverRelativePath(input: YandexMusicNamingInput): String = "${relativeAlbumDir(input)}/${YandexMusicConfig.COVER_FILE_NAME}"
+    fun coverRelativePath(
+        input: YandexMusicNamingInput,
+        includeAuthorDir: Boolean = true,
+    ): String = "${relativeAlbumDir(input, includeAuthorDir)}/${YandexMusicConfig.COVER_FILE_NAME}"
 
     private fun sanitizeExtension(extension: String): String =
         extension

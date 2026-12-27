@@ -57,6 +57,15 @@ class YandexMusicKnownAlbum(
     @KaraokeDbTableField(name = "last_seen_at")
     var lastSeenAt: Timestamp = Timestamp(System.currentTimeMillis())
 
+    /**
+     * Локальный альбом каталога, соответствующий этому `album.id` Яндекса.
+     *
+     * `null` — нормальное состояние: альбома нет в базе или связь ещё не установлена.
+     * Связь односторонняя (Яндекс → каталог), в `tbl_albums` Яндекс-полей нет.
+     */
+    @KaraokeDbTableField(name = "local_album_id")
+    var localAlbumId: Long? = null
+
     override fun compareTo(other: YandexMusicKnownAlbum): Int = compareValuesBy(this, other, { it.authorId }, { it.albumId })
 
     override fun toDTO(): KaraokeDbTableDto =
@@ -71,6 +80,7 @@ class YandexMusicKnownAlbum(
             baseline = baseline,
             discoveredAt = discoveredAt.toString(),
             lastSeenAt = lastSeenAt.toString(),
+            localAlbumId = localAlbumId,
         )
 
     companion object {
@@ -128,6 +138,32 @@ class YandexMusicKnownAlbum(
         }
 
         /**
+         * Найти запись known-альбома по `album.id` Яндекса (без привязки к локальному автору).
+         *
+         * @return запись или `null`, если альбом ещё не встречался.
+         */
+        fun findByAlbumId(
+            albumId: Long,
+            database: KaraokeConnection = WORKING_DATABASE,
+            storageService: KaraokeStorageService = KSS_APP,
+            storageApiClient: StorageApiClient = SAC_APP,
+        ): YandexMusicKnownAlbum? {
+            val connection = database.getConnection() ?: return null
+            return try {
+                connection
+                    .prepareStatement("SELECT * FROM $TABLE_NAME WHERE album_id = ? ORDER BY id LIMIT 1")
+                    .use { ps ->
+                        ps.setLong(1, albumId)
+                        ps.executeQuery().use { rs ->
+                            if (rs.next()) fromResultSet(rs, database, storageService, storageApiClient) else null
+                        }
+                    }
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        /**
          * Upsert известного альбома (используется внутри транзакции обнаружения под author/album lock).
          * Конфликт по `(author_id, album_id)` обновляет title/year/last_seen_at.
          */
@@ -176,6 +212,7 @@ class YandexMusicKnownAlbum(
             e.baseline = rs.getBoolean("baseline")
             e.discoveredAt = rs.getTimestamp("discovered_at") ?: Timestamp(System.currentTimeMillis())
             e.lastSeenAt = rs.getTimestamp("last_seen_at") ?: Timestamp(System.currentTimeMillis())
+            e.localAlbumId = rs.getObject("local_album_id")?.let { (it as Number).toLong() }
             return e
         }
     }
@@ -197,6 +234,7 @@ data class YandexMusicKnownAlbumDto(
     val baseline: Boolean = false,
     val discoveredAt: String = "",
     val lastSeenAt: String = "",
+    val localAlbumId: Long? = null,
 ) : Serializable,
     KaraokeDbTableDto {
     override fun fromDto(database: KaraokeConnection): KaraokeDbTable {
@@ -220,6 +258,7 @@ data class YandexMusicKnownAlbumDto(
             .takeIf { it.isNotBlank() }
             ?.let { runCatching { Timestamp.valueOf(it) }.getOrNull() }
             ?.let { e.lastSeenAt = it }
+        e.localAlbumId = localAlbumId
         return e
     }
 }

@@ -59,8 +59,7 @@ class YandexMusicDownloadService(
     private val apiClient: YandexMusicApiClient = YandexMusicApiClient(),
     private val tokenProvider: YandexMusicTokenProvider = YandexMusicTokenProvider(),
     private val database: com.svoemesto.karaokeapp.KaraokeConnection = WORKING_DATABASE,
-    private val rootPath: Path = Paths.get(YandexMusicConfig.ROOT_FOLDER),
-    private val tmpPath: Path = Paths.get(YandexMusicConfig.TMP_FOLDER),
+    private val legacyRootPath: Path = Paths.get(YandexMusicConfig.ROOT_FOLDER),
     private val ffprobeCheck: (Path, String) -> Boolean = { path, codec -> defaultFfprobeCheck(path, codec) },
     private val convertToFlac: (Path, Path) -> Unit = { source, target -> defaultConvertToFlac(source, target) },
     private val sleeper: (Long) -> Unit = { ms -> Thread.sleep(ms) },
@@ -121,10 +120,7 @@ class YandexMusicDownloadService(
         try {
             lockTrack(connection, track.id)
             val existing = readTrackRow(connection, track.id)
-            val existingPath =
-                existing?.filePath?.takeIf { it.isNotBlank() }?.let { rel ->
-                    rootPath.resolve(rel).normalize().takeIf { it.startsWith(rootPath.normalize()) }
-                }
+            val existingPath = resolveRegistryPath(existing?.filePath)
             val fileExists = existingPath != null && Files.isRegularFile(existingPath)
             val ownerActive = existing?.processId?.takeIf { it > 0 }?.let { isProcessActive(connection, it) } ?: false
             val decision = decideClaim(existing, fileExists, processId, ownerActive)
@@ -153,6 +149,7 @@ class YandexMusicDownloadService(
         authorName: String,
         album: YandexMusicAlbumTracks,
         track: YandexMusicTrackInfo,
+        target: YandexMusicDownloadTarget,
     ): YandexMusicTrackOutcome {
         if (!track.isMusic) {
             return YandexMusicTrackOutcome(track.id, YandexMusicTrack.SKIPPED, "не музыкальный трек")
@@ -239,9 +236,13 @@ class YandexMusicDownloadService(
                 return finishAndReturn(track.id, processId, YandexMusicTrack.ERROR, "файл не соответствует lossless-кодеку ${fileInfo.codec}")
             }
 
-            Files.createDirectories(tmpPath)
-            val tmpFile = tmpPath.resolve("${track.id}.${UUID.randomUUID()}.part")
-            val flacTmpFile = tmpPath.resolve("${track.id}.${UUID.randomUUID()}.flac")
+            val naming = namingInput(album, track, authorName)
+            val albumDir =
+                targetAlbumDir(naming, target)
+                    ?: return finishAndReturn(track.id, processId, YandexMusicTrack.ERROR, "недопустимый каталог альбома")
+            Files.createDirectories(albumDir)
+            val tmpFile = albumDir.resolve(".${track.id}.${UUID.randomUUID()}.part")
+            val flacTmpFile = albumDir.resolve(".${track.id}.${UUID.randomUUID()}.flac")
             try {
                 Files.write(tmpFile, plain)
                 if (!ffprobeCheck(tmpFile, fileInfo.codec)) {
@@ -278,8 +279,7 @@ class YandexMusicDownloadService(
                 } else {
                     readyFile = tmpFile
                 }
-                val naming = namingInput(album, track, authorName)
-                val moved = moveIntoPlace(readyFile, naming, track.id)
+                val moved = moveIntoPlace(readyFile, naming, track.id, target)
                 if (moved == null) {
                     return finishAndReturn(
                         track.id,
@@ -295,7 +295,7 @@ class YandexMusicDownloadService(
                         processId,
                         YandexMusicTrack.DOWNLOADED,
                         null,
-                        moved.rel,
+                        moved.path.toString(),
                         YandexMusicConfig.FINAL_AUDIO_CODEC,
                         size,
                     )
@@ -341,21 +341,28 @@ class YandexMusicDownloadService(
     fun ensureCover(
         album: YandexMusicAlbum,
         authorName: String,
+        target: YandexMusicDownloadTarget,
     ): Boolean {
         try {
             val coverUri = album.coverUri?.takeIf { it.isNotBlank() } ?: return false
-            val dir = rootPath.resolve(YandexMusicNaming.albumDir(authorName, album.year, album.title)).normalize()
-            if (!dir.startsWith(rootPath.normalize())) return false
-            val target = dir.resolve(YandexMusicConfig.COVER_FILE_NAME)
-            if (Files.isRegularFile(target)) return true
+            val relativeDir =
+                if (target.includeAuthorDir) {
+                    YandexMusicNaming.albumDir(authorName, album.year, album.title)
+                } else {
+                    YandexMusicNaming.albumDirOnly(album.year, album.title)
+                }
+            val root = target.root.normalize()
+            val dir = root.resolve(relativeDir).normalize()
+            if (!dir.startsWith(root)) return false
+            val coverTarget = dir.resolve(YandexMusicConfig.COVER_FILE_NAME)
+            if (Files.isRegularFile(coverTarget)) return true
             val bytes = apiClient.downloadBytes(coverUrl(coverUri))
             if (bytes.isEmpty()) return false
             Files.createDirectories(dir)
-            Files.createDirectories(tmpPath)
-            val tmp = tmpPath.resolve("cover-${album.id}-${UUID.randomUUID()}.part")
+            val tmp = dir.resolve(".cover-${album.id}-${UUID.randomUUID()}.part")
             try {
                 Files.write(tmp, bytes)
-                Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                Files.move(tmp, coverTarget, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             } finally {
                 runCatching { Files.deleteIfExists(tmp) }
             }
@@ -431,13 +438,15 @@ class YandexMusicDownloadService(
     fun resolveRelativePath(
         input: YandexMusicNamingInput,
         trackId: Long,
+        target: YandexMusicDownloadTarget,
     ): String {
-        val base = YandexMusicNaming.relativePath(input)
-        val baseTarget = rootPath.resolve(base).normalize()
-        if (!baseTarget.startsWith(rootPath.normalize())) return YandexMusicNaming.relativePath(input, trackId)
+        val base = YandexMusicNaming.relativePath(input, includeAuthorDir = target.includeAuthorDir)
+        val root = target.root.normalize()
+        val baseTarget = root.resolve(base).normalize()
+        if (!baseTarget.startsWith(root)) return YandexMusicNaming.relativePath(input, trackId, target.includeAuthorDir)
         if (!Files.exists(baseTarget)) return base
-        if (registryFilePath(trackId) == base) return base
-        return YandexMusicNaming.relativePath(input, trackId)
+        if (registryAbsolutePath(trackId) == baseTarget) return base
+        return YandexMusicNaming.relativePath(input, trackId, target.includeAuthorDir)
     }
 
     private data class MoveResult(
@@ -456,23 +465,25 @@ class YandexMusicDownloadService(
         tmpFile: Path,
         input: YandexMusicNamingInput,
         trackId: Long,
+        target: YandexMusicDownloadTarget,
     ): MoveResult? {
-        val rel = resolveRelativePath(input, trackId)
-        val target = rootPath.resolve(rel).normalize()
-        if (!target.startsWith(rootPath.normalize())) return null
-        Files.createDirectories(target.parent)
-        val own = registryFilePath(trackId) == rel && Files.exists(target)
+        val rel = resolveRelativePath(input, trackId, target)
+        val root = target.root.normalize()
+        val targetPath = root.resolve(rel).normalize()
+        if (!targetPath.startsWith(root)) return null
+        Files.createDirectories(targetPath.parent)
+        val own = registryAbsolutePath(trackId) == targetPath && Files.exists(targetPath)
         try {
-            publish(tmpFile, target, replace = own)
-            return MoveResult(rel, target)
+            publish(tmpFile, targetPath, replace = own)
+            return MoveResult(rel, targetPath)
         } catch (_: FileAlreadyExistsException) {
             // Гонка двух разных треков за одно имя: детерминированно уходим на суффикс.
         }
-        val suffixRel = YandexMusicNaming.relativePath(input, trackId)
-        val suffixTarget = rootPath.resolve(suffixRel).normalize()
-        if (!suffixTarget.startsWith(rootPath.normalize())) return null
+        val suffixRel = YandexMusicNaming.relativePath(input, trackId, target.includeAuthorDir)
+        val suffixTarget = root.resolve(suffixRel).normalize()
+        if (!suffixTarget.startsWith(root)) return null
         Files.createDirectories(suffixTarget.parent)
-        val suffixOwn = registryFilePath(trackId) == suffixRel && Files.exists(suffixTarget)
+        val suffixOwn = registryAbsolutePath(trackId) == suffixTarget && Files.exists(suffixTarget)
         return try {
             publish(tmpFile, suffixTarget, replace = suffixOwn)
             MoveResult(suffixRel, suffixTarget)
@@ -480,6 +491,34 @@ class YandexMusicDownloadService(
             null
         }
     }
+
+    private fun targetAlbumDir(
+        input: YandexMusicNamingInput,
+        target: YandexMusicDownloadTarget,
+    ): Path? {
+        val root = target.root.normalize()
+        val rel = YandexMusicNaming.relativeAlbumDir(input, target.includeAuthorDir)
+        val dir = root.resolve(rel).normalize()
+        return dir.takeIf { it.startsWith(root) }
+    }
+
+    /**
+     * Абсолютный путь файла по значению `file_path` реестра.
+     *
+     * Новые записи хранят абсолютный путь; старые относительные (спека 800) разрешаются
+     * от прежнего корня `/sm-karaoke/work/yandex-music`.
+     */
+    private fun resolveRegistryPath(stored: String?): Path? {
+        if (stored.isNullOrBlank()) return null
+        return try {
+            val path = Paths.get(stored)
+            (if (path.isAbsolute) path else legacyRootPath.resolve(path)).normalize()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun registryAbsolutePath(trackId: Long): Path? = resolveRegistryPath(registryFilePath(trackId))
 
     private fun publish(
         source: Path,
@@ -674,6 +713,7 @@ class YandexMusicDownloadService(
                     e.updatedAt = rs.getTimestamp("updated_at") ?: Timestamp(System.currentTimeMillis())
                     e.processId = rs.getLong("process_id")
                     e.claimedAt = rs.getTimestamp("claimed_at")
+                    e.localSongId = rs.getObject("local_song_id")?.let { (it as Number).toLong() }
                     return e
                 }
             }

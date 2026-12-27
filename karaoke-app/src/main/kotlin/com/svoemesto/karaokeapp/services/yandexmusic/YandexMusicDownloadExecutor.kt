@@ -20,6 +20,7 @@ class YandexMusicDownloadExecutor(
     private val albumService: YandexMusicAlbumService = YandexMusicRuntime.albumService,
     private val downloadService: YandexMusicDownloadService = YandexMusicRuntime.downloadService,
     private val apiClient: YandexMusicApiClient = YandexMusicRuntime.apiClient,
+    private val pathResolver: YandexMusicCatalogPathResolver = YandexMusicRuntime.catalogPathResolver,
 ) {
     /**
      * Точка входа шага очереди `["runFunctionWithArgs", "yandexMusicDownload", "albumId=…", "authorId=…"]`.
@@ -74,9 +75,30 @@ class YandexMusicDownloadExecutor(
                 sendSse(albumId, albumTitle, authorId, authorName, "ERROR", downloaded, skipped, failed, total, message)
                 return false
             }
+            val linkedLocalAlbumId = albumService.linkedLocalAlbumId(albumId)
+            if (linkedLocalAlbumId != null) {
+                val message = "Пропущено: альбом уже есть в базе (локальный альбом #$linkedLocalAlbumId)"
+                notifyDescription(onDescription, descriptionText(albumId, downloaded, skipped, failed, total, message))
+                sendSse(albumId, albumTitle, authorId, authorName, "DONE", downloaded, skipped, failed, total, message)
+                return true
+            }
+            val target = pathResolver.targetForAlbum(authorId)
+            val coverAuthor = downloadService.resolveAuthor(albumTracks.album, musicTracks.first(), authorName)
+            val albumDirRelative =
+                if (target.includeAuthorDir) {
+                    YandexMusicNaming.albumDir(coverAuthor, albumTracks.album.year, albumTracks.album.title)
+                } else {
+                    YandexMusicNaming.albumDirOnly(albumTracks.album.year, albumTracks.album.title)
+                }
+            val albumDir = target.root.resolve(albumDirRelative).normalize()
+            if (pathResolver.isCatalogAlbumFolder(albumDir, authorId)) {
+                val message = "Целевая папка альбома уже используется каталогом, но альбом не привязан: $albumDir"
+                notifyDescription(onDescription, descriptionText(albumId, downloaded, skipped, failed, total, message))
+                sendSse(albumId, albumTitle, authorId, authorName, "ERROR", downloaded, skipped, failed, total, message)
+                return false
+            }
             try {
-                val coverAuthor = downloadService.resolveAuthor(albumTracks.album, musicTracks.first(), authorName)
-                downloadService.ensureCover(albumTracks.album, coverAuthor)
+                downloadService.ensureCover(albumTracks.album, coverAuthor, target)
             } catch (e: Exception) {
                 // Обложка не должна отменять аудио; событие завершения всё равно уйдёт ниже.
                 AppLog.warn(
@@ -90,7 +112,7 @@ class YandexMusicDownloadExecutor(
             onProgress(0)
             for (track in musicTracks) {
                 try {
-                    val outcome = downloadService.downloadTrack(processId, authorId, authorName, albumTracks, track)
+                    val outcome = downloadService.downloadTrack(processId, authorId, authorName, albumTracks, track, target)
                     when (outcome.status) {
                         YandexMusicTrack.DOWNLOADED -> downloaded++
                         YandexMusicTrack.SKIPPED -> skipped++
@@ -208,14 +230,25 @@ class YandexMusicDownloadExecutor(
 object YandexMusicRuntime {
     val tokenProvider: YandexMusicTokenProvider by lazy { YandexMusicTokenProvider() }
     val apiClient: YandexMusicApiClient by lazy { YandexMusicApiClient() }
+    val catalogLinkService: YandexMusicCatalogLinkService by lazy { YandexMusicCatalogLinkService() }
+    val catalogPathResolver: YandexMusicCatalogPathResolver by lazy { YandexMusicCatalogPathResolver() }
     val albumService: YandexMusicAlbumService by lazy {
-        YandexMusicAlbumService(apiClient = apiClient, tokenProvider = tokenProvider)
+        YandexMusicAlbumService(
+            apiClient = apiClient,
+            tokenProvider = tokenProvider,
+            catalogLinkService = catalogLinkService,
+        )
     }
     val downloadService: YandexMusicDownloadService by lazy {
         YandexMusicDownloadService(apiClient = apiClient, tokenProvider = tokenProvider)
     }
     val downloadExecutor: YandexMusicDownloadExecutor by lazy {
-        YandexMusicDownloadExecutor(albumService = albumService, downloadService = downloadService, apiClient = apiClient)
+        YandexMusicDownloadExecutor(
+            albumService = albumService,
+            downloadService = downloadService,
+            apiClient = apiClient,
+            pathResolver = catalogPathResolver,
+        )
     }
 }
 

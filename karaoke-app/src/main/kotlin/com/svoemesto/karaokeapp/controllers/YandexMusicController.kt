@@ -5,10 +5,16 @@ import com.svoemesto.karaokeapp.KaraokeProcessTypes
 import com.svoemesto.karaokeapp.controllers.dto.YandexMusicAlbumDto
 import com.svoemesto.karaokeapp.controllers.dto.YandexMusicCheckResponse
 import com.svoemesto.karaokeapp.controllers.dto.YandexMusicDownloadSummaryDto
+import com.svoemesto.karaokeapp.controllers.dto.YandexMusicKnownAlbumLinkDto
+import com.svoemesto.karaokeapp.controllers.dto.YandexMusicLinkAlbumRequest
+import com.svoemesto.karaokeapp.controllers.dto.YandexMusicLinkTrackRequest
+import com.svoemesto.karaokeapp.controllers.dto.YandexMusicLocalAlbumDto
+import com.svoemesto.karaokeapp.controllers.dto.YandexMusicLocalSongDto
 import com.svoemesto.karaokeapp.controllers.dto.YandexMusicResolveDownloadRequest
 import com.svoemesto.karaokeapp.controllers.dto.YandexMusicSettingsDto
 import com.svoemesto.karaokeapp.controllers.dto.YandexMusicSettingsRequest
 import com.svoemesto.karaokeapp.controllers.dto.YandexMusicTokenDto
+import com.svoemesto.karaokeapp.controllers.dto.YandexMusicTrackLinkDto
 import com.svoemesto.karaokeapp.controllers.dto.YandexMusicWatchedAuthorDto
 import com.svoemesto.karaokeapp.model.YandexMusicKnownAlbum
 import com.svoemesto.karaokeapp.model.YandexMusicTrack
@@ -45,6 +51,7 @@ class YandexMusicController {
     private val albumService get() = YandexMusicRuntime.albumService
     private val apiClient: YandexMusicApiClient get() = YandexMusicRuntime.apiClient
     private val tokenProvider get() = YandexMusicRuntime.tokenProvider
+    private val linkService get() = YandexMusicRuntime.catalogLinkService
 
     @GetMapping("/state")
     fun state(): Map<String, Any?> {
@@ -122,6 +129,7 @@ class YandexMusicController {
                                 baseline = it.baseline,
                                 downloadState = it.downloadState,
                                 processId = it.processId,
+                                localAlbumId = it.localAlbumId,
                                 message = it.message,
                             )
                         },
@@ -186,10 +194,146 @@ class YandexMusicController {
                     total = it.total,
                     lastError = it.lastError,
                     updatedAt = it.updatedAt,
+                    localAlbumId = it.localAlbumId,
+                    localAlbumName = it.localAlbumName,
+                    linkedTracks = it.linkedTracks,
                 )
             }
         return mapOf("albums" to items)
     }
+
+    /** Все известные Яндекс-альбомы с состоянием привязки к каталогу (спека 805). */
+    @GetMapping("/albums")
+    fun albums(
+        @RequestParam(required = false) authorId: Long?,
+    ): Map<String, Any?> =
+        mapOf(
+            "albums" to
+                linkService.listKnownAlbums(authorId).map {
+                    YandexMusicKnownAlbumLinkDto(
+                        authorId = it.authorId,
+                        albumId = it.yandexAlbumId,
+                        title = it.title,
+                        year = it.year,
+                        baseline = it.baseline,
+                        localAlbumId = it.localAlbumId,
+                        localAlbumName = it.localAlbumName,
+                        localAuthorName = it.localAuthorName,
+                        downloadedTracks = it.downloadedTracks,
+                        linkedTracks = it.linkedTracks,
+                    )
+                },
+        )
+
+    /** Ручная привязка Яндекс-альбома к локальному альбому. */
+    @PostMapping("/albums/{albumId}/link")
+    fun linkAlbum(
+        @PathVariable albumId: Long,
+        @RequestBody req: YandexMusicLinkAlbumRequest,
+    ): ResponseEntity<Any> {
+        val authorId = req.authorId
+        val localAlbumId = req.localAlbumId
+        if (albumId <= 0 || authorId == null || localAlbumId == null || localAlbumId <= 0) {
+            return error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Нужны authorId и localAlbumId")
+        }
+        return if (linkService.linkAlbum(authorId, albumId, localAlbumId)) {
+            ok(mapOf("linked" to true))
+        } else {
+            error(HttpStatus.NOT_FOUND, "NOT_FOUND", "Альбом Яндекса или локальный альбом не найден")
+        }
+    }
+
+    /** Ручная отвязка Яндекс-альбома (треки этого альбома также отвязываются). */
+    @PostMapping("/albums/{albumId}/unlink")
+    fun unlinkAlbum(
+        @PathVariable albumId: Long,
+        @RequestBody req: YandexMusicLinkAlbumRequest,
+    ): ResponseEntity<Any> {
+        val authorId = req.authorId ?: return error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Нужен authorId")
+        return if (linkService.unlinkAlbum(authorId, albumId)) {
+            ok(mapOf("unlinked" to true))
+        } else {
+            error(HttpStatus.NOT_FOUND, "NOT_FOUND", "Альбом Яндекса не найден")
+        }
+    }
+
+    /** Зарегистрированные треки Яндекс-альбома (для ручной привязки). */
+    @GetMapping("/albums/{albumId}/tracks")
+    fun albumTracks(
+        @PathVariable albumId: Long,
+        @RequestParam authorId: Long,
+    ): Map<String, Any?> =
+        mapOf(
+            "tracks" to
+                linkService.listAlbumTracks(authorId, albumId).map {
+                    YandexMusicTrackLinkDto(
+                        trackId = it.yandexTrackId,
+                        title = it.title,
+                        status = it.status,
+                        localSongId = it.localSongId,
+                        localSongName = it.localSongName,
+                    )
+                },
+        )
+
+    /** Ручная привязка Яндекс-трека к песне каталога. */
+    @PostMapping("/tracks/{trackId}/link")
+    fun linkTrack(
+        @PathVariable trackId: Long,
+        @RequestBody req: YandexMusicLinkTrackRequest,
+    ): ResponseEntity<Any> {
+        val localSongId = req.localSongId
+        if (trackId <= 0 || localSongId == null || localSongId <= 0) {
+            return error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Нужны trackId и localSongId")
+        }
+        return if (linkService.linkTrack(trackId, localSongId)) {
+            ok(mapOf("linked" to true))
+        } else {
+            error(HttpStatus.NOT_FOUND, "NOT_FOUND", "Трек Яндекса или локальная песня не найдена")
+        }
+    }
+
+    /** Ручная отвязка Яндекс-трека. */
+    @PostMapping("/tracks/{trackId}/unlink")
+    fun unlinkTrack(
+        @PathVariable trackId: Long,
+    ): ResponseEntity<Any> =
+        if (linkService.unlinkTrack(trackId)) {
+            ok(mapOf("unlinked" to true))
+        } else {
+            error(HttpStatus.NOT_FOUND, "NOT_FOUND", "Трек Яндекса не найден")
+        }
+
+    /** Поиск локальных альбомов для ручной привязки. */
+    @GetMapping("/local-albums")
+    fun localAlbums(
+        @RequestParam(required = false) q: String?,
+        @RequestParam(required = false) authorId: Long?,
+    ): Map<String, Any?> =
+        mapOf(
+            "albums" to
+                linkService.searchLocalAlbums(q.orEmpty(), authorId).map {
+                    YandexMusicLocalAlbumDto(
+                        id = it.id,
+                        name = it.name,
+                        year = it.year,
+                        authorId = it.authorId,
+                        authorName = it.authorName,
+                    )
+                },
+        )
+
+    /** Песни локального альбома для ручной привязки трека. */
+    @GetMapping("/local-albums/{localAlbumId}/songs")
+    fun localAlbumSongs(
+        @PathVariable localAlbumId: Long,
+    ): Map<String, Any?> =
+        mapOf(
+            "songs" to
+                linkService.listLocalAlbumSongs(localAlbumId).map {
+                    YandexMusicLocalSongDto(id = it.id, name = it.name, trackNumber = it.trackNumber)
+                },
+        )
 
     // ------------------------------------------------------------------ helpers
 
@@ -238,7 +382,11 @@ class YandexMusicController {
         return try {
             val result = albumService.enqueueManual(album, authorId, authorName)
             if (result.processId == null) {
-                error(HttpStatus.SERVICE_UNAVAILABLE, "UPSTREAM_UNAVAILABLE", result.message.ifBlank { "Не удалось поставить задачу" })
+                if (result.status == "already_in_catalog") {
+                    error(HttpStatus.CONFLICT, "ALREADY_IN_CATALOG", result.message)
+                } else {
+                    error(HttpStatus.SERVICE_UNAVAILABLE, "UPSTREAM_UNAVAILABLE", result.message.ifBlank { "Не удалось поставить задачу" })
+                }
             } else {
                 ok(
                     mapOf(

@@ -111,6 +111,32 @@ describe('PKG-S3-33 / Транспорт и общие модули webvue3', ()
     })
   })
 
+  describe('JSON POST: Content-Type не склеивается', () => {
+    test('с body уходит ровно один Content-Type application/json', async () => {
+      const utils = await importOrNull('../utils.js')
+      assert.ok(utils, 'webvue3/src/lib/utils.js должен существовать')
+      const promise = utils.promisedXMLHttpRequest({
+        method: 'POST',
+        url: '/api/json-body',
+        body: { authorId: 130, localAlbumId: 2452 },
+      })
+      const xhr = FakeXhr.last((x) => x.url === '/api/json-body')
+      assert.ok(xhr, 'POST должен быть отправлен')
+      const contentTypeKeys = Object.keys(xhr.headers).filter(
+        (key) => key.toLowerCase() === 'content-type',
+      )
+      assert.equal(
+        contentTypeKeys.length,
+        1,
+        'Content-Type должен быть один, иначе браузер склеит form-urlencoded и JSON',
+      )
+      assert.equal(xhr.headers[contentTypeKeys[0]], 'application/json')
+      assert.equal(xhr.body, JSON.stringify({ authorId: 130, localAlbumId: 2452 }))
+      xhr.respond(200, '{}')
+      await promise
+    })
+  })
+
   describe('BR-482 — запись настройки не может «залипнуть» на префиксе', () => {
     test('в коде есть дебаунс и очередь записи по ключу', () => {
       assert.match(

@@ -80,8 +80,19 @@ export function promisedXMLHttpRequest(obj) {
     if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
       xhr.timeout = timeoutMs
     }
-    if (obj.headers === undefined)
+    const hasJsonBody = obj.body !== undefined
+    if (hasJsonBody) {
+      if (obj.headers === undefined) obj.headers = {}
+      // setRequestHeader склеивает значения одноимённых заголовков без учёта регистра:
+      // оставленный здесь Content-type превращал реальный запрос в
+      // «application/x-www-form-urlencoded, application/json» и Spring отвечал 415.
+      Object.keys(obj.headers).forEach((key) => {
+        if (key.toLowerCase() === 'content-type') delete obj.headers[key]
+      })
+      obj.headers['Content-Type'] = 'application/json'
+    } else if (obj.headers === undefined) {
       obj.headers = { 'Content-type': 'application/x-www-form-urlencoded' }
+    }
     obj.headers['X-Tab-Id'] = getTabId()
     if (obj.headers) {
       Object.keys(obj.headers).forEach((key) => {
@@ -115,11 +126,9 @@ export function promisedXMLHttpRequest(obj) {
     xhr.onabort = () => {
       reject(createAbortError())
     }
-    // specs/315-admin-ui-karaoke-process-v5 (RC-1 iter #3): если передан obj.body — шлём JSON
-    // (Content-Type application/json), иначе form-urlencoded (getParamStringToSend). Без этого
-    // POST edit/delete/retry с JSON-телом получает Spring 415 Unsupported Media Type.
-    if (obj.body !== undefined) {
-      xhr.setRequestHeader('Content-Type', 'application/json')
+    // specs/315-admin-ui-karaoke-process-v5 (RC-1 iter #3): если передан obj.body — шлём JSON,
+    // иначе form-urlencoded (getParamStringToSend). Content-Type выставлен выше одной строкой.
+    if (hasJsonBody) {
       xhr.send(JSON.stringify(obj.body))
     } else {
       xhr.send(getParamStringToSend(obj.params))

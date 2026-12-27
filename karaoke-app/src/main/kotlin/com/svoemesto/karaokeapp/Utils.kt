@@ -15,6 +15,7 @@ import com.microsoft.playwright.Playwright
 import com.svoemesto.karaokeapp.llm.LyricsFinderService
 import com.svoemesto.karaokeapp.services.cleanup.ArtifactCleanupAutomation
 import com.svoemesto.karaokeapp.services.songdeletion.SongCleanupExecutor
+import com.svoemesto.karaokeapp.services.yandexmusic.executeYandexMusicDownload
 import com.svoemesto.karaokeapp.mlt.MltObject
 import com.svoemesto.karaokeapp.mlt.MltObjectAlignmentX
 import com.svoemesto.karaokeapp.mlt.MltObjectAlignmentY
@@ -5155,6 +5156,7 @@ fun runFunctionWithArgs(args: List<String>): String {
         "uploadToRemoteStore" -> if (executeUploadToRemoteStore(params)) "Success for '$func'" else ""
         "renderMp4" -> if (executeRenderMp4(params)) "Success for '$func'" else ""
         "songDeleteCleanup" -> if (executeSongDeleteCleanup(params)) "Success for '$func'" else ""
+        "yandexMusicDownload" -> if (executeYandexMusicDownload(params, 0L)) "Success for '$func'" else ""
         else -> ""
     }
 }

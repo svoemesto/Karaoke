@@ -18,10 +18,15 @@ karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeFileType.kt:cc8341fc
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProcess.kt:547e1588e1ae6c01  # // Ссылка на mp4 karaoke в папку pathToSymlinkFolderMP4
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProcess.kt:55d8fa42fbd376a9  # description = "RENDER MP4 ($version)"
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProcess.kt:b08b202216421b10  # // Ссылка на mp4 lyrics в папку pathToSymlinkFolderMP4
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProcessTypes.kt:4ea38d19081ff42c  # // KARAOKE-480 (спека 800): скачивание альбома Яндекс.Музыки в lossless.
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProcessWorker.kt:63fef12cf814bf8d  # // KARAOKE-480 (спека 800): скачивание альбома Яндекс.Музыки.
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProcessWorker.kt:ceb1bf0ab4e4771a  # * - `THREAD_LANE_HEAVY_RENDER=0` — тяжёлые CPU-задачи (рендер MLT, MP4).
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt:111a3d92889d594c  # description = "Telegram Фаза 2: включить плановый бот автопубликации демо-MP4 (sendVideo). Endpoint /api/song/publish...
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt:21fcccf443142b62  # // Дефолты: авто-скачивание выкл, периодическая проверка выкл, интервал 60 минут.
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt:4c6e24fee7396013  # // KARAOKE-480 (спека 800, FR-011/FR-027/FR-029): настройки скачивания Яндекс.Музыки.
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt:5bccdc1601be73a4  # defaultValue = "/login;/signup;/register;/auth;/wp-login.php;/wp-admin;/administrator;/sitemap.xml;/sitemap;/sitemap_...
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt:7716284dc2ea7ad6  # description = "ВК: лимит размера демо-MP4 (МБ) для video.save. При превышении ставит перерендер RENDER_MP4_DEMO с уме...
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt:97381aa42dbc5920  # description = "Авто-скачивание новых альбомов наблюдаемых авторов из Яндекс.Музыки (lossless)",
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt:baee0a866596ac84  # // (telegramPollingEnabled — отлов уже вышедших постов), Фаза 2 САМА публикует демо-MP4 в канал
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt:e0febeb9b9e4389d  # // в группу ВК через wall.post + video.save (демо-MP4). Идемпотентность по Song.idVk (tbl_songs.id_vk).
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/KaraokeProperties.kt:e71293db2f1c5dfc  # "Telegram Фаза 2: лимит размера MP4 (МБ) для sendVideo. Стандартный Bot API — 50; " +
@@ -62,7 +67,11 @@ karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/model/Song.kt:e3cfb686617b6
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/model/Song.kt:e90373d62ddd1fae  # " [lyrics] 720p.mp4",
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/model/Song.kt:f4a0202dda8366fe  # "  <property name=\"kdenlive:docproperties.externalproxyparams\">./;GL;.LRV;./;GX;.MP4;./;GP;.LRV;./;GP;.MP4</propert...
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/model/SongOutputFile.kt:2499426c1ed5df4c  # VIDEO(extension = "mp4"),
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/model/SseNotification.kt:627b8166fb1eb580  # * KARAOKE-480 (спека 800, FR-022): событие завершения/ошибки задачи скачивания
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/model/SseNotificationType.kt:c6ca19e35223ea20  # // KARAOKE-480 (спека 800, FR-022): завершение/ошибка задачи скачивания альбома
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/model/StemJob.kt:843f92ff55f017ea  # // ?stem= при скачивании.
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/monitor/checks/LaneStalledCheck.kt:8f8a9d1b66d58188  # KaraokeProcess.THREAD_LANE_YANDEX_MUSIC_A -> "скачивание Яндекс.Музыки A"
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/monitor/checks/LaneStalledCheck.kt:a07b2d2469a08506  # KaraokeProcess.THREAD_LANE_YANDEX_MUSIC_B -> "скачивание Яндекс.Музыки B"
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/PlayerMp4MuxService.kt:15d774291fb0fc30  # * итоговый mp4 через ffmpeg (уже используется этим же способом — ProcessBuilder-обёртка
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/PlayerMp4MuxService.kt:94f2f4ada9d6229f  # * Часть Этапа 1 (MVP) рендера видео mp4 из онлайн-плеера (см. DEVELOPMENT.md "Рендер видео MP4 из
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/PlayerMp4MuxService.kt:9e874e185604d0e1  # // звук в mp4 должен начинаться на том же смещении, что и в браузере.
@@ -91,6 +100,30 @@ karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/VkTemplateService.
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/VkTemplateService.kt:b2e6e703f12b41ff  # * отрендеренный текст поста + флаг прикрепления демо-MP4 (маркер `{demoVideo}`).
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/VkTemplateService.kt:e69fc027126b4bb6  # * - `{demoVideo}` — **маркер**: если присутствует в шаблоне, бот прикрепит демо-MP4
 karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/songdeletion/SongOrphanFileClassifier.kt:e8abb79d1d1012a9  # "flac", "mp3", "mp4", "png", "json", "txt", "mlt", "run", "kdenlive",
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicAlbumService.kt:1c5de1ac364d3d49  # * Ручная постановка скачивания альбома (кнопка/ссылка) — атомарно под author-lock →
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicAlbumService.kt:52833c153de5a674  # * Результат ручной постановки скачивания альбома.
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicAlbumService.kt:5ceacbf3eec108f6  # * постановка задач новым альбомам (если `enqueue` и включено авто-скачивание).
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicAlbumService.kt:6396cf22e3cc47cc  # process.description = "Скачивание альбома ${album.id}"
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicAlbumService.kt:6bcd42a5fcb61c6c  # /** Загрузить автора для задачи скачивания (без ограничений круга watched/ymId). */
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicApiClient.kt:2599c72398a18bc3  # * (`codec ∈ {flac, flac-mp4}`), иначе — [YandexMusicErrorKind.NO_LOSSLESS] (preview/lossy
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicApiClient.kt:9eed9fb4d8714118  # * заголовком `X-Yandex-Music-Client`, плюс скачивание предподписанных медиа-URL.
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicApiClient.kt:bbbc60ff85590caa  # throw YandexMusicApiException(YandexMusicErrorKind.RETRYABLE, "Скачивание файла: HTTP ${response.statusCode()}")
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicApiClient.kt:fa5a2ba48f4992fa  # throw YandexMusicApiException(YandexMusicErrorKind.UNAVAILABLE, "Пустой ответ при скачивании файла")
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicConfig.kt:31a7cae4d0606fc0  # * Таймаут чтения медиафайла (FLAC/FLAC-MP4 скачиваются целиком в память; общий
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicConfig.kt:6bc8a3ad08bc3c10  # const val LOSSLESS_CODECS: String = "flac,flac-mp4,aac-mp4,he-aac-mp4,aac,he-aac,mp3"
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicConfig.kt:7bc6983f9b506086  # * Константы и лимиты подсистемы скачивания Яндекс.Музыки (спека 800, KARAOKE-480).
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicConfig.kt:aeaa24c96db67d9e  # val LOSSLESS_SUCCESS_CODECS: Set<String> = setOf("flac", "flac-mp4")
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicConfig.kt:e42163ba67a249c2  # "flac-mp4", "aac-mp4", "he-aac-mp4" -> "m4a"
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicCrypto.kt:268d8e191cf49ff4  # "flac-mp4" -> detectContainer(data) == AudioContainer.MP4
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicCrypto.kt:6027fb1abe5e1383  # * контейнер (FLAC/MP4/MP3) до регистрации успешной загрузки.
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicCrypto.kt:7f91eaff60aa6581  # MP4,
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicCrypto.kt:8faa201fc105663f  # return AudioContainer.MP4
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicCrypto.kt:a34e8215a98e4590  # * `flac` → контейнер FLAC; `flac-mp4` → MP4-контейнер (FLAC внутри MP4). Preview/lossy
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicDownloadExecutor.kt:f99d0a62cd7c1e75  # "Скачивание альбома ${albumId ?: "?"}: " +
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicDownloadService.kt:0da3cc9a13dc3083  # * Скачивание треков Яндекс.Музыки в lossless (FR-013…FR-021/FR-025).
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicDownloadService.kt:20682e903e37cc7c  # throw YandexMusicApiException(YandexMusicErrorKind.AUTH_REQUIRED, "Нет валидного токена для скачивания")
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicDownloadService.kt:45bb7ac3933c651d  # * `quality`/`codec`) → скачивание `urls[]` → AES-128-CTR (encraw) → проверка контейнера +
+karaoke-app/src/main/kotlin/com/svoemesto/karaokeapp/services/yandexmusic/YandexMusicDownloadService.kt:6d900c64aaf60b44  # * который выставляет `redirectErrorStream(true)`). FLAC/FLAC-MP4 → `codec_name=flac`,
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/ProcessExitWiringTest.kt:99650c61235a74b2  # assertTrue(text.contains("File(outputPath).delete()"), "недописанный output.mp4 должен удаляться")
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/SanitizePathTest.kt:ae926df2ff8b9cc5  # "Ария - Дай жару [Official Video].mp4",
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/services/PlayerMp4MuxExitCodeTest.kt:20327ec237b7c9a2  # assertTrue(output.exists(), "успешный ffmpeg оставляет output.mp4")
@@ -99,6 +132,18 @@ karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/services/PlayerMp4MuxExitCo
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/services/PlayerMp4MuxExitCodeTest.kt:4b4cc96022dd3da6  # * вызывающий `executeRenderMp4` копировал недописанный mp4 в `done_files`.
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/services/PlayerMp4MuxExitCodeTest.kt:896ac26f577e8d98  # assertFalse(output.exists(), "недописанный output.mp4 должен удаляться, иначе он уйдёт в done_files")
 karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/services/PlayerMp4MuxExitCodeTest.kt:eef359f331305cea  # fun `ненулевой exit ffmpeg — исключение, недописанный mp4 удалён, 100 процентов не выставляется`() {
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicApiClientTest.kt:2fecf303d9508c11  # """{"result":{"downloadInfo":{"trackId":"111","quality":"lossless","codec":"flac-mp4","bitrate":0,"transport":"encraw...
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicApiClientTest.kt:7889ebd7975a9cf5  # """{"result":{"downloadInfo":{"trackId":"111","quality":"lossless","codec":"aac-mp4","bitrate":192,"transport":"encra...
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicApiClientTest.kt:fb741810952dcc7f  # assertEquals("flac-mp4", result.codec)
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicCryptoTest.kt:368548c98c4fe571  # val mp4 =
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicCryptoTest.kt:3ed5f6d6b441fbfb  # assertFalse(YandexMusicCrypto.isLosslessContainer("aac-mp4", mp4))
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicCryptoTest.kt:6e92c414c4292896  # assertFalse(YandexMusicCrypto.isLosslessContainer("flac", mp4))
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicCryptoTest.kt:b03a46a3cb8578ce  # assertTrue(YandexMusicCrypto.isLosslessContainer("flac-mp4", mp4))
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicCryptoTest.kt:df53d48fa3d9dc02  # assertEquals(AudioContainer.MP4, YandexMusicCrypto.detectContainer(mp4))
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicSigningTest.kt:9d2c05188d2f20a7  # codecs = "flac,flac-mp4,aac-mp4",
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicSigningTest.kt:c89b1369210cb5e7  # val a = YandexMusicSigner.sign(1700000000L, 53404L, "lossless", "flac,flac-mp4", "encraw", signKey = "test-key")
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicSigningTest.kt:d7c3b2ad7cf837c0  # assertTrue(YandexMusicConfig.LOSSLESS_SUCCESS_CODECS.containsAll(setOf("flac", "flac-mp4")))
+karaoke-app/src/test/kotlin/com/svoemesto/karaokeapp/yandexmusic/YandexMusicSigningTest.kt:ff727cadb78c7140  # val b = YandexMusicSigner.sign(1700000000L, 53404L, "lossless", "flac,flac-mp4", "encraw", signKey = "test-key")
 karaoke-public/src/components/SongSubscriptionModal.vue:ba27e77096f45f35  # без передачи файлов и без возможности скачивания. Полные условия — в
 karaoke-public/src/player/KaraokePlayer.js:1cb66f470a7dc211  # // _offline/_forcedTime are otherwise always inert (the headless mp4 exporter only drives the
 karaoke-public/src/player/KaraokePlayer.js:377071c5e03475b2  # // fetch на стадии скачивания, но НЕ прерывает уже запущенный decodeAudioData (Web Audio API не
@@ -123,6 +168,9 @@ karaoke-web/src/main/kotlin/com/svoemesto/karaokeweb/controllers/PublicOgSongCon
 karaoke-web/src/main/kotlin/com/svoemesto/karaokeweb/controllers/PublicStemJobController.kt:76f3408836a17963  # * StemJobPollScheduler в karaoke-app — тянет файл через InternalStemJobController). Скачивание
 webvue3/src/components/Songs/edit/SongEdit.vue:868e38065a07c8e0  # ? `Демо-MP4 отправляется в Telegram.`
 webvue3/src/components/Songs/edit/SongEdit.vue:dcad377143ddbb3d  # ? `Демо-MP4 отправляется в ВК.`
+webvue3/src/components/YandexMusic/YandexMusicManualPanel.vue:2e3a8386f469e1c1  # * Панель ручной проверки и скачивания альбомов (FR-012/FR-028).
+webvue3/src/components/YandexMusic/YandexMusicManualPanel.vue:e3cb30f07b8c4e30  # <h5>Ручная проверка и скачивание</h5>
+webvue3/src/components/YandexMusic/YandexMusicSettingsPanel.vue:922dcad1e65381f3  # Авто-скачивание новых альбомов наблюдаемых авторов
 webvue3/src/player/KaraokePlayer.js:44096493fa84166b  # // какой-то прогресс скачивания (_loadProgress != null) — показываем прогресс-полосу и держим её
 webvue3/src/player/KaraokePlayer.js:578ecc84badb34ca  # // — see DEVELOPMENT.md "Рендер видео MP4 из онлайн-плеера") must set `this._offline = true` BEFORE
 webvue3/src/player/KaraokePlayer.js:5a76b0b8da9c95e5  # // ─── Offline rendering (headless MP4 export) ───────────────────────────────

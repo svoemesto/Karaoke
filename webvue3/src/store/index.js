@@ -39,6 +39,7 @@ import subscriptions from '../components/Subscriptions/store'
 import listeningHistory from '../components/ListeningHistory/store'
 import listeningHistoryFilter from '../components/ListeningHistory/filter/store'
 import shareLinks from '../components/ShareLinks/store'
+import yandexMusic from '../components/YandexMusic/store'
 import tableSettings from './modules/tableSettings'
 import { useToast } from 'bootstrap-vue-next'
 
@@ -72,6 +73,7 @@ export default createStore({
     listeningHistory,
     listeningHistoryFilter,
     shareLinks,
+    yandexMusic,
     tableSettings,
     songFilter,
     smartCopy,

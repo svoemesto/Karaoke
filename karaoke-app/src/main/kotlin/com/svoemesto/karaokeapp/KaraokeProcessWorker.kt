@@ -15,6 +15,8 @@ import com.svoemesto.karaokeapp.services.StorageApiClient
 import com.svoemesto.karaokeapp.services.StorageMetadataCache
 import com.svoemesto.karaokeapp.services.TelegramAutoPublishService
 import com.svoemesto.karaokeapp.services.startOneShotThread
+import com.svoemesto.karaokeapp.services.yandexmusic.YandexMusicRuntime
+import com.svoemesto.karaokeapp.services.yandexmusic.executeYandexMusicDownload
 import com.svoemesto.karaokeapp.tunnel.ChannelFailureClassifier
 import com.svoemesto.karaokeapp.tunnel.ProdTunnelConfig
 import org.springframework.stereotype.Component
@@ -149,6 +151,18 @@ class KaraokeProcessThread(
                         // Без этой ветки задание падало бы в `else -> false` и завершалось
                         // статусом ERROR, а уборка не выполнялась.
                         KaraokeProcessTypes.SONG_DELETE_CLEANUP -> executeSongDeleteCleanup(params)
+                        // KARAOKE-480 (спека 800): скачивание альбома Яндекс.Музыки.
+                        // Задача-альбом на выделенном lane 3/4, треки последовательно.
+                        KaraokeProcessTypes.YANDEX_MUSIC_DOWNLOAD ->
+                            executeYandexMusicDownload(
+                                params = params,
+                                processId = kp.id,
+                                onDescription = { description ->
+                                    kp.description = description
+                                    kp.save()
+                                },
+                                onProgress = { pct -> percentage = pct.toString() },
+                            )
                         else -> false
                     }
                 if (forceStopped) {
@@ -1360,7 +1374,10 @@ class KaraokeProcessWorker {
                             Karaoke.requestNewSongLastTimeCode = millisecondsToTimeFormatted(requestNewSongLastTimeMs)
                         } else {
                             println("[${Timestamp.from(Instant.now())}] ProcessWorker: Проверка нового альбома...")
-                            val (authorForRequest, album, reason) = checkLastAlbumYm()
+                            // KARAOKE-480 (FR-005/FR-010): обнаружение новых альбомов через
+                            // anonymous HTTP API direct-albums (без Playwright/HTML в мониторинге).
+                            // Тумблер/бэкофф/lastAlbumYm/SSE «Новый альбом» сохранены.
+                            val (authorForRequest, album, reason) = YandexMusicRuntime.albumService.checkLegacyTrigger()
                             if (reason >= 0) {
                                 // Удачный запрос (может быть найден новый альбом или пустой код страницы)
                                 Karaoke.requestNewSongLastSuccessAuthor = authorForRequest

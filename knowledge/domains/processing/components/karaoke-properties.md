@@ -188,3 +188,12 @@ MP4 в MinIO не перекодируются автоматически. Дл�
 `/api/setwebvueprop`. Без кодирования оно даёт вторую строку без разделителя, и
 следующий старт падает на разборе файла. Регрессии:
 `PropertiesFileDictionaryTest`, `VkPropertiesRefreshTest`.
+
+## KARAOKE-480 (спека 800): свойства Яндекс.Музыки
+
+В `listKaraokeProperties` зарегистрированы три ключа:
+`yandexMusicAutoDownload` (Boolean, по умолчанию `false`, авто-скачивание новых альбомов),
+`yandexMusicPeriodicCheck` (Boolean, `false`, отдельная периодическая проверка),
+`yandexMusicPeriodicCheckIntervalMinutes` (Int, `60`, интервал в минутах ≥1). Читаются на
+каждом тике/запросе, сохраняются штатным механизмом (без перезапуска). Качество (lossless)
+и параллельность (2) не настраиваются. UI — страница `/yandex-music`.

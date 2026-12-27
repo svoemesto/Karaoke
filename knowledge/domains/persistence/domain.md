@@ -539,3 +539,22 @@ L3-компонентов у домена пока нет: контекст оп
 
 - **Pass 341 P2** (2026-09-09): Initial. Автор: agent (Karaoke).
 - **Pass 486** (2026-09-27, spec `486-knowledge-domains-others`): добавлена секция «Публичные контракты (API)». Автор: agent (Karaoke).
+
+## KARAOKE-480 (спека 800): локальные таблицы Яндекс.Музыки
+
+Миграция `deploy/karaoke-db/62_yandex_music.sql` создаёт две локальные таблицы админ-машины:
+- `tbl_yandex_music_known_albums` — известные `album.id` по авторам (`UNIQUE(author_id,
+  album_id)`, `baseline`, `discovered_at`, `last_seen_at`, `recordhash` + trigger);
+- `tbl_yandex_music_tracks` — реестр треков (`track_id UNIQUE` — глобальный дедуп,
+  `album_id`, `author_id`, `file_path`, `status` ∈ `DOWNLOADING/DOWNLOADED/SKIPPED/ERROR`,
+  `reason`, `codec`, `file_size`, `downloaded_at`, `process_id`, `claimed_at`,
+  `recordhash` + trigger).
+
+Таблицы НЕ участвуют в LOCAL↔SERVER sync: в `SyncRegistry` не добавляются, 8 sync-флагов
+не требуются (Out of Scope: реестр и пути admin-машины). `KaraokeDbTable.save()` глотает
+UNIQUE-конфликты, поэтому upsert и claim/переходы статусов — явным SQL в коротких
+транзакциях под `pg_advisory_xact_lock` (`yandex_music:track:<trackId>`;
+известные/постановка — `yandex_music:author:<id>` и `yandex_music:album:<id>`).
+`status=DOWNLOADING` — активный claim процесса `process_id` (не успешная загрузка);
+финальные статусы снимают claim (`process_id=0`, `claimed_at=NULL`). Детали —
+`specs/800-yandex-music-downloader/data-model.md`.

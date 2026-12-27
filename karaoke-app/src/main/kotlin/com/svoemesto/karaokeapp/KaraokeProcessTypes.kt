@@ -55,4 +55,10 @@ enum class KaraokeProcessTypes {
     // файловая, не тяжёлый рендер. Аргументы:
     // ["runFunctionWithArgs", "songDeleteCleanup", "songId=<id>", "runId=<runId>"].
     SONG_DELETE_CLEANUP,
+
+    // KARAOKE-480 (спека 800): скачивание альбома Яндекс.Музыки в lossless.
+    // Задача = один альбом, одношаговый кортеж:
+    // ["runFunctionWithArgs", "yandexMusicDownload", "albumId=<id>", "authorId=<Author.id>"].
+    // Два выделенных lane 3/4 (THREAD_LANE_YANDEX_MUSIC_A/B) дают максимум 2 загрузок.
+    YANDEX_MUSIC_DOWNLOAD,
 }

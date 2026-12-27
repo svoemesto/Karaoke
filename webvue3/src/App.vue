@@ -68,6 +68,9 @@
               <router-link class="nav-link" to="/stemjobs">Минусовки</router-link>
             </li>
             <li class="nav-item">
+              <router-link class="nav-link" to="/yandex-music">Яндекс.Музыка</router-link>
+            </li>
+            <li class="nav-item">
               <router-link class="nav-link" to="/siteplaylists">Плейлисты</router-link>
             </li>
             <li class="nav-item">
@@ -439,10 +442,29 @@ export default {
           this.massSearchSummaryByUserEvent(userEvent.data, create)
           break
         }
+        case 'YANDEX_MUSIC_DOWNLOAD': {
+          // KARAOKE-480 (спека 800, FR-022): завершение/ошибка загрузки альбома Яндекс.Музыки.
+          this.yandexMusicByUserEvent(userEvent.data, create)
+          break
+        }
         default: {
           console.log('Неизвестный тип события: ', userEvent.type)
         }
       }
+    },
+
+    yandexMusicByUserEvent(data, create) {
+      // Обновляет Vuex-стор страницы /yandex-music и показывает уведомление.
+      this.$store.dispatch('ymSseUpdate', data)
+      const body = `Альбом «${data.albumTitle}»: скачано ${data.downloaded}, пропущено ${data.skipped}, ошибок ${data.failed}${data.message ? ' — ' + data.message : ''}`
+      this.showMessageByUserEvent(
+        {
+          type: data.status === 'ERROR' ? 'error' : 'info',
+          head: data.status === 'ERROR' ? 'Яндекс.Музыка: ошибка' : 'Яндекс.Музыка: готово',
+          body,
+        },
+        create,
+      )
     },
 
     massSearchSummaryByUserEvent(data, create) {

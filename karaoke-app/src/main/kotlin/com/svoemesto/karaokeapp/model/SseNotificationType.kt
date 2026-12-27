@@ -45,4 +45,8 @@ enum class SseNotificationType(
     // specs/316-search-timeout-configurable (FR-010, rev 3): сводка массового поиска текста
     // (minIntervalMs между успешными запросами). Broadcast (не addressed) — доставляется всем вкладкам.
     MASS_SEARCH_SUMMARY("massSearchSummary"),
+
+    // KARAOKE-480 (спека 800, FR-022): завершение/ошибка задачи скачивания альбома
+    // Яндекс.Музыки. Broadcast — страница /yandex-music и уведомления обновляются.
+    YANDEX_MUSIC_DOWNLOAD("yandexMusicDownload"),
 }

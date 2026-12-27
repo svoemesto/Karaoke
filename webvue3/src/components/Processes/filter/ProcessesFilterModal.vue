@@ -145,6 +145,7 @@ const TYPE_OPTIONS = [
   { value: 'FORCED_ALIGN_MARKERS', label: 'FORCED_ALIGN_MARKERS' },
   { value: 'STEM_JOB_DEMUCS2', label: 'STEM_JOB_DEMUCS2' },
   { value: 'STEM_JOB_DEMUCS5', label: 'STEM_JOB_DEMUCS5' },
+  { value: 'YANDEX_MUSIC_DOWNLOAD', label: 'YANDEX_MUSIC_DOWNLOAD' },
 ]
 
 export default {

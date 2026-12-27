@@ -283,3 +283,14 @@ L3-компонентов у домена пока нет: контекст оп
 
 - **Pass 341 P2** (2026-09-09): Initial. Автор: agent (Karaoke).
 - **Pass 486** (2026-09-27, spec `486-knowledge-domains-others`): добавлена секция «Публичные контракты (API)». Автор: agent (Karaoke).
+
+## KARAOKE-480 (спека 800): YANDEX_MUSIC_DOWNLOAD
+
+Добавлен тип `SseNotificationType.YANDEX_MUSIC_DOWNLOAD("yandexMusicDownload")` и фабрика
+`SseNotification.yandexMusicAlbum(...)` (payload: `albumId`, `authorId`, `authorName`,
+`albumTitle`, `status` `DONE`/`ERROR`, `downloaded`, `skipped`, `failed`, `total`,
+`message`). Событие отправляется broadcast при завершении/ошибке задачи скачивания альбома
+(`YandexMusicDownloadExecutor`), включая ошибки до/вне цикла треков (`with-tracks`,
+загрузка автора, no-music, обложка). Существующее `MESSAGE` «Новый альбом» (ветка
+`checkLastAlbum`) не изменялось. webvue3 `App.vue` обрабатывает его case
+`YANDEX_MUSIC_DOWNLOAD` → обновление стора `/yandex-music` и уведомление.

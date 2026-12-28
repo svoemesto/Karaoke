@@ -29,12 +29,18 @@ class YandexMusicConvertTest {
 
     @Test
     fun `lossless предпочтительнее fallback mp3, preview отклоняется`() {
+        val aacContainer = YandexMusicConfig.LOSSLESS_CODECS.split(",").first { it.contains("aac") && it.contains("-") }
         YandexMusicConfig.LOSSLESS_SUCCESS_CODECS.forEach {
             assertTrue(YandexMusicConfig.isAcceptedDownload("lossless", it))
         }
         assertTrue(YandexMusicConfig.isAcceptedDownload("nq", "mp3"))
+        assertTrue(YandexMusicConfig.isAcceptedDownload("lossless", aacContainer))
+        assertTrue(YandexMusicConfig.isAcceptedDownload("nq", aacContainer))
         assertFalse(YandexMusicConfig.isAcceptedDownload("preview", "mp3"))
-        assertFalse(YandexMusicConfig.isAcceptedDownload("nq", "aac"))
+        assertFalse(YandexMusicConfig.isAcceptedDownload("preview", aacContainer))
+        assertTrue(YandexMusicConfig.isAcceptedDownload("nq", "aac"))
+        assertTrue(YandexMusicConfig.isAcceptedDownload("lossless", "he-aac"))
+        assertTrue(YandexMusicConfig.isAcceptedDownload("nq", "future-codec"))
     }
 
     @Test
@@ -76,7 +82,7 @@ class YandexMusicConvertTest {
                     "-y",
                 ),
             )
-            assertEquals(AudioContainer.MP4, YandexMusicCrypto.detectContainer(Files.readAllBytes(source)))
+            assertEquals(AudioContainer.ISO_BMFF, YandexMusicCrypto.detectContainer(Files.readAllBytes(source)))
             YandexMusicDownloadService.defaultConvertToFlac(source, target)
             assertTrue(Files.size(target) > 0)
             assertEquals(AudioContainer.FLAC, YandexMusicCrypto.detectContainer(Files.readAllBytes(target)))

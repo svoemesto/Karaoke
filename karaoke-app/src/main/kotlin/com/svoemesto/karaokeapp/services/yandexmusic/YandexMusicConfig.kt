@@ -54,6 +54,9 @@ object YandexMusicConfig {
     /** Кодеки fallback-загрузки: полный mp3, не preview. */
     val FALLBACK_SUCCESS_CODECS: Set<String> = setOf("mp3")
 
+    /** Кодеки сырого AAC-потока без контейнерной обёртки. */
+    val RAW_AAC_CODECS: Set<String> = setOf("aac", "he-aac")
+
     /** Проверить, что ответ сервера — lossless-вариант. */
     fun isLosslessDownload(
         quality: String,
@@ -66,11 +69,15 @@ object YandexMusicConfig {
         codec: String,
     ): Boolean = quality == FALLBACK_QUALITY && codec.lowercase() in FALLBACK_SUCCESS_CODECS
 
-    /** Проверить, что ответ сервера допустим для загрузки (lossless или fallback mp3). */
+    /**
+     * Ответ сервера допустим, если это не preview и указан непустой кодек.
+     * Конкретный формат дальше проверяется по контейнеру и через `ffprobe`,
+     * после чего любой поддерживаемый ffmpeg результат конвертируется в нативный FLAC.
+     */
     fun isAcceptedDownload(
         quality: String,
         codec: String,
-    ): Boolean = isLosslessDownload(quality, codec) || isFallbackDownload(quality, codec)
+    ): Boolean = quality.isNotBlank() && !quality.trim().equals("preview", ignoreCase = true) && codec.isNotBlank()
 
     /**
      * Итоговый формат файла приложения: после загрузки lossless-контейнер

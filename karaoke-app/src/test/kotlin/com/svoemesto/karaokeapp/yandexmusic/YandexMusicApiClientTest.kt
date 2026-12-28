@@ -164,11 +164,15 @@ class YandexMusicApiClientTest {
     }
 
     @Test
-    fun `aac при запросе lossless - NO_LOSSLESS`() {
+    fun `aac-контейнер при запросе lossless принимается`() {
         fake.responder = { ex -> respond(ex, 200, FILE_INFO_AAC) }
-        val e = assertThrows<YandexMusicApiException> { client().getFileInfo("t", 111L) }
-        assertEquals(YandexMusicErrorKind.NO_LOSSLESS, e.kind)
-        assertEquals(1, fake.requests.get(), "NO_LOSSLESS не должен ретраиться")
+        val result = client().getFileInfo("t", 111L)
+        assertEquals("lossless", result.quality)
+        assertEquals(
+            YandexMusicConfig.LOSSLESS_CODECS.split(",").first { it.contains("aac") && it.contains("-") },
+            result.codec,
+        )
+        assertEquals(1, fake.requests.get())
     }
 
     @Test

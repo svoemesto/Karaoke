@@ -321,23 +321,47 @@ object SongUpdateMapper {
                     when (key) {
                         "tags" -> song.tags = value
                         // BR-050 (аудит #336, пакет PKG-S2-10): rootFolder — вычисляемый путь
-                        // библиотеки, а не редактируемое поле. Раньше значение из формы
-                        // записывалось как есть, после чего saveAlbumCover/file* писали и
-                        // читали файлы в произвольном каталоге ФС. Принимаем только
-                        // неизменённое текущее значение под разрешённым корнем.
+                        // библиотеки, а не произвольное поле. Перенос допускается только в
+                        // существующий каталог под разрешённым корнем, без симлинков, в котором
+                        // уже лежит файл этой песни и нет другой песни с тем же именем файла.
                         "rootFolder" -> {
-                            val validated =
-                                LibraryRootPolicy.validateRequestedRoot(
-                                    requested = value,
-                                    current = song.rootFolder,
-                                )
-                            if (validated == null && value != song.rootFolder) {
-                                throw org.springframework.web.server.ResponseStatusException(
-                                    org.springframework.http.HttpStatus.BAD_REQUEST,
-                                    "rootFolder is read-only: '$value' не лежит под разрешённым корнем библиотеки",
-                                )
+                            val validated = LibraryRootPolicy.validateRelocationTarget(value)
+                            if (validated == null) {
+                                if (value == song.rootFolder) {
+                                    // Legacy-путь вне разрешённых корней: неизменённое значение
+                                    // не переписываем (совместимость с прежним поведением).
+                                } else {
+                                    throw org.springframework.web.server.ResponseStatusException(
+                                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                                        "rootFolder: недопустимый каталог библиотеки '$value'",
+                                    )
+                                }
+                            } else if (validated != song.rootFolder) {
+                                if (!Song.rootFolderHasSongFile(validated, song.fileName)) {
+                                    throw org.springframework.web.server.ResponseStatusException(
+                                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                                        "rootFolder: в каталоге '$validated' нет файла песни '${song.fileName}'",
+                                    )
+                                }
+                                val collision =
+                                    Song
+                                        .findExistingByFileNameSpellings(
+                                            fileNameSpellings = listOf(song.fileName),
+                                            rootFolder = validated,
+                                            database = database,
+                                            storageService = storageService,
+                                            storageApiClient = storageApiClient,
+                                        ).filter { it.id != song.id }
+                                if (collision.isNotEmpty()) {
+                                    throw org.springframework.web.server.ResponseStatusException(
+                                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                                        "rootFolder: в каталоге '$validated' уже есть песня с именем файла '${collision.first().fileName}'",
+                                    )
+                                }
+                                song.rootFolder = validated
+                            } else {
+                                song.rootFolder = validated
                             }
-                            if (validated != null) song.rootFolder = validated
                         }
                         "description" -> song.description = value
                         "shortDescription" -> song.shortDescription = value

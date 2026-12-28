@@ -211,9 +211,11 @@ object AlbumCoverUrlPolicy {
 /**
  * BR-050: валидация `rootFolder` из `POST /api/song/update`.
  *
- * `rootFolder` — вычисляемый путь библиотеки, а не редактируемое пользователем поле.
- * Принимается только неизменённое текущее значение, лежащее под разрешённым корнем
- * библиотеки; любой другой путь отклоняется (400), а не записывается в БД.
+ * `rootFolder` — путь библиотеки: принимается только абсолютный нормализованный
+ * существующий каталог под разрешённым корнем библиотеки, без `..` и симлинков.
+ * [validateRequestedRoot] сохраняет прежнее read-only поведение для вызовов, которым
+ * нужна неизменность значения; [validateRelocationTarget] допускает перенос в другой
+ * допустимый каталог (дополнительная проверка файла песни — на стороне вызывающего).
  */
 object LibraryRootPolicy {
     fun canonical(path: String): Path? =
@@ -230,6 +232,24 @@ object LibraryRootPolicy {
         roots: List<String> = PROJECT_ROOT_FOLDERS,
         pathExists: (Path) -> Boolean = { Files.isDirectory(it) },
     ): String? {
+        val path = validateRelocationTarget(requested, roots, pathExists) ?: return null
+        val currentCanonical = canonical(current)
+        if (currentCanonical != null && currentCanonical != Path.of(path)) return null
+        return path
+    }
+
+    /**
+     * Проверить каталог как цель переноса `rootFolder`: абсолютный, нормализованный,
+     * без `..`, существующий каталог под одним из разрешённых корней, не симлинк,
+     * realpath внутри realpath корня.
+     *
+     * @return нормализованный путь, если каталог допустим; `null` — если запрос нужно отклонить.
+     */
+    fun validateRelocationTarget(
+        requested: String,
+        roots: List<String> = PROJECT_ROOT_FOLDERS,
+        pathExists: (Path) -> Boolean = { Files.isDirectory(it) },
+    ): String? {
         if (requested.isBlank()) return null
         val raw = runCatching { Path.of(requested) }.getOrNull() ?: return null
         if (!raw.isAbsolute) return null
@@ -243,8 +263,6 @@ object LibraryRootPolicy {
         val realPath = runCatching { path.toRealPath() }.getOrNull() ?: return null
         if (!realPath.startsWith(realRoot)) return null
         if (!pathExists(path)) return null
-        val currentCanonical = canonical(current)
-        if (currentCanonical != null && currentCanonical != path) return null
         return path.toString()
     }
 }

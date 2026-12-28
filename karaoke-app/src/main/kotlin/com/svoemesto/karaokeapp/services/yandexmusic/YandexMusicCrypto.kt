@@ -88,10 +88,15 @@ object YandexMusicCrypto {
         if (data[0] == 'I'.code.toByte() && data[1] == 'D'.code.toByte() && data[2] == '3'.code.toByte()) {
             return AudioContainer.MP3
         }
-        if ((data[0].toInt() and 0xFF) == 0xFF && (data[1].toInt() and 0xF0) == 0xF0) {
+        // ADTS AAC: sync 0xFFF, layer = 00 (в битах 2..1 второго байта), ID и protection_absent
+        // могут быть любыми. Без проверки layer сюда попадал любой MPEG-аудиокадр:
+        // MP3 без ID3-тега (`FF FB ...`) определялся как AAC и отклонялся.
+        val first = data[0].toInt() and 0xFF
+        val second = data[1].toInt() and 0xFF
+        if (first == 0xFF && (second and 0xF6) == 0xF0) {
             return AudioContainer.AAC
         }
-        if ((data[0].toInt() and 0xFF) == 0xFF && (data[1].toInt() and 0xE0) == 0xE0) {
+        if (first == 0xFF && (second and 0xE0) == 0xE0) {
             return AudioContainer.MP3
         }
         return AudioContainer.UNKNOWN

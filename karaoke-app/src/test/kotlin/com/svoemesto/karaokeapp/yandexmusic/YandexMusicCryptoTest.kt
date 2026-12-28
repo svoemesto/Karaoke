@@ -113,4 +113,17 @@ class YandexMusicCryptoTest {
         assertTrue(YandexMusicCrypto.isSupportedContainer("aac", adts))
         assertTrue(YandexMusicCrypto.isSupportedContainer("he-aac", adts))
     }
+
+    @Test
+    fun `mp3 без ID3 по кадровому заголовку не путается с AAC`() {
+        val rawMp3 =
+            ByteArray(16).also {
+                it[0] = 0xFF.toByte()
+                it[1] = 0xFB.toByte()
+                it[2] = 0xB0.toByte()
+                it[3] = 0x44.toByte()
+            }
+        assertEquals(AudioContainer.MP3, YandexMusicCrypto.detectContainer(rawMp3))
+        assertTrue(YandexMusicCrypto.isSupportedContainer("mp3", rawMp3))
+    }
 }

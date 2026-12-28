@@ -6971,7 +6971,13 @@ class Song(
         }
 
         if (withFiles) {
-            listOf(fileAbsolutePath, vocalsNameFlac, accompanimentNameFlac).forEach { path ->
+            val songtextPath =
+                if (rootFolder.isNotBlank() && fileName.isNotBlank()) {
+                    "$rootFolder/$fileName.${YandexMusicConfig.SONGTEXT_EXTENSION}"
+                } else {
+                    ""
+                }
+            listOf(fileAbsolutePath, vocalsNameFlac, accompanimentNameFlac, songtextPath).forEach { path ->
                 if (path.isBlank()) return@forEach
                 val file = File(path)
                 if (!file.exists()) return@forEach

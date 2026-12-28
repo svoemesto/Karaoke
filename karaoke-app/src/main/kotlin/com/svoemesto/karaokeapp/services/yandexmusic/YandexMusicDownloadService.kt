@@ -46,7 +46,8 @@ data class YandexMusicTrackOutcome(
 )
 
 /**
- * Скачивание треков Яндекс.Музыки в lossless (FR-013…FR-021/FR-025).
+ * Загрузка треков Яндекс.Музыки в максимальном качестве (lossless, при его отсутствии —
+ * полный mp3 с конвертацией в FLAC; FR-013…FR-021/FR-025).
  *
  * Конвейер трека: claim(DOWNLOADING, process_id) → `get-file-info` (проверка фактических
  * `quality`/`codec`) → скачивание `urls[]` → AES-128-CTR (encraw) → проверка контейнера +
@@ -191,10 +192,10 @@ class YandexMusicDownloadService(
                 val currentInfo =
                     info ?: apiClient.getFileInfo(token, track.id).also {
                         // Проверяем фактическое качество/кодек ещё раз (клиент уже бросает NO_LOSSLESS).
-                        if (it.quality != "lossless" || it.codec !in YandexMusicConfig.LOSSLESS_SUCCESS_CODECS) {
+                        if (!YandexMusicConfig.isAcceptedDownload(it.quality, it.codec)) {
                             throw YandexMusicApiException(
                                 YandexMusicErrorKind.NO_LOSSLESS,
-                                "Трек ${track.id}: нет lossless (quality=${it.quality}, codec=${it.codec})",
+                                "Трек ${track.id}: нет lossless или полного mp3 (quality=${it.quality}, codec=${it.codec})",
                             )
                         }
                         info = it
@@ -235,8 +236,8 @@ class YandexMusicDownloadService(
                 } else {
                     media
                 }
-            if (!YandexMusicCrypto.isLosslessContainer(fileInfo.codec, plain)) {
-                return finishAndReturn(track.id, processId, YandexMusicTrack.ERROR, "файл не соответствует lossless-кодеку ${fileInfo.codec}")
+            if (!YandexMusicCrypto.isSupportedContainer(fileInfo.codec, plain)) {
+                return finishAndReturn(track.id, processId, YandexMusicTrack.ERROR, "файл не соответствует кодеку ${fileInfo.codec}")
             }
 
             val naming = namingInput(album, track, authorName)
@@ -249,7 +250,7 @@ class YandexMusicDownloadService(
             try {
                 Files.write(tmpFile, plain)
                 if (!ffprobeCheck(tmpFile, fileInfo.codec)) {
-                    return finishAndReturn(track.id, processId, YandexMusicTrack.ERROR, "ffprobe не подтвердил воспроизводимый lossless-файл")
+                    return finishAndReturn(track.id, processId, YandexMusicTrack.ERROR, "ffprobe не подтвердил воспроизводимый аудиофайл")
                 }
                 val readyFile: Path
                 if (needsFlacConversion(fileInfo.codec)) {
@@ -860,16 +861,26 @@ class YandexMusicDownloadService(
             }
         }
 
+        /** Ожидаемое имя кодека в выводе ffprobe для кодека загрузки. */
+        private fun expectedFfprobeCodec(codec: String): String? {
+            val lower = codec.lowercase()
+            return when {
+                lower == "mp3" -> "mp3"
+                lower in YandexMusicConfig.LOSSLESS_SUCCESS_CODECS -> "flac"
+                else -> null
+            }
+        }
+
         /**
-         * Проверка фактического lossless-файла через `ffprobe` (вызов через `runCommand`,
+         * Проверка фактического аудиофайла через `ffprobe` (вызов через `runCommand`,
          * который выставляет `redirectErrorStream(true)`). FLAC/FLAC-MP4 → `codec_name=flac`,
-         * длительность > 0.
+         * MP3 → `codec_name=mp3`; длительность > 0.
          */
         fun defaultFfprobeCheck(
             path: Path,
             codec: String,
         ): Boolean {
-            if (codec !in YandexMusicConfig.LOSSLESS_SUCCESS_CODECS) return false
+            val expectedCodec = expectedFfprobeCodec(codec) ?: return false
             return try {
                 val out =
                     runCommand(
@@ -884,7 +895,7 @@ class YandexMusicDownloadService(
                             path.toString(),
                         ),
                     )
-                val hasFlac = out.lineSequence().any { it.trim() == "codec_name=flac" }
+                val hasExpectedCodec = out.lineSequence().any { it.trim() == "codec_name=$expectedCodec" }
                 val duration =
                     out
                         .lineSequence()
@@ -892,7 +903,7 @@ class YandexMusicDownloadService(
                         .firstOrNull { it.startsWith("duration=") }
                         ?.substringAfter("=")
                         ?.toDoubleOrNull() ?: 0.0
-                hasFlac && duration > 0.0
+                hasExpectedCodec && duration > 0.0
             } catch (_: Exception) {
                 false
             }

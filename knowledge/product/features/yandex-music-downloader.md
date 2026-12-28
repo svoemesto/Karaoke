@@ -2,7 +2,7 @@
 
 > **Status**: active
 > **Feature Key**: yandex-music-downloader
-> **Last Updated**: 2026-12-27 (реализация)
+> **Last Updated**: 2026-12-28 (fallback mp3 → FLAC, спека 814)
 > **Spec**: [specs/800-yandex-music-downloader/spec.md](../../../specs/800-yandex-music-downloader/spec.md)
 > **Issue**: KARAOKE-480 (Plane), карта решений KARAOKE-469, source KARAOKE-468
 > **Branch**: `800-yandex-music-downloader`
@@ -21,7 +21,8 @@ API `direct-albums` по `album.id`; первый обход автора фик
 Загрузка идёт через общую очередь `KaraokeProcess` (тип `YANDEX_MUSIC_DOWNLOAD`, два
 выделенных lane 3/4 → максимум 2 одновременных загрузки). Одна задача — один альбом,
 треки скачиваются последовательно: `get-file-info` с OAuth-токеном, HMAC-подписью и
-десктопным заголовком, проверка фактических `quality`/`codec` (lossless only),
+десктопным заголовком, проверка фактических `quality`/`codec` (lossless, при его
+отсутствии — полный mp3 с конвертацией в FLAC),
 расшифровка AES-128-CTR (`encraw`), проверка `ffprobe`, автоматическая конвертация в
 нативный FLAC (как при импорте треков из папки: `ffmpeg`, `-compression_level 8`),
 атомарный перенос в `<папка автора каталога>/<год> - <альбом>/<год> (<NN>) [<автор>] - <Название>.flac`,
@@ -41,7 +42,7 @@ API `direct-albums` по `album.id`; первый обход автора фик
 
 Существующий мониторинг находил новые альбомы, но не сохранял аудио; сторонние решения
 владелец считал нерабочими. Фича даёт автоматическое получение треков новых альбомов в
-lossless для админ-машины и ручное скачивание с сайта; добавление в каталог —
+максимального качества для админ-машины и ручное скачивание с сайта; добавление в каталог —
 отдельная спека [809](../../../specs/809-yandex-music-add-to-catalog/spec.md).
 
 ## Как работает
@@ -71,7 +72,8 @@ lossless для админ-машины и ручное скачивание с 
 - **Загрузка трека**: `YandexMusicDownloadService` — claim трека в реестре (`DOWNLOADING`,
   `process_id`, `claimed_at` под `pg_advisory_xact_lock` по `track_id`; активный чужой
   claim → skip, `DOWNLOADED`+файл → skip, иначе claim/перезахват), затем `get-file-info`,
-  проверка `quality=lossless`/`codec ∈ {flac, flac-mp4}`, скачивание `urls[]`, AES-CTR
+  проверка `quality=lossless`/`codec ∈ {flac, flac-mp4}` либо fallback
+  `quality=nq`/`codec=mp3`, скачивание `urls[]`, AES-CTR
   при `encraw` (при `EXPIRED_LINK`/`RETRYABLE`/`UNAVAILABLE` по медиа-URL перебираются
   зеркала `urls[]`, затем ограниченный повторный `get-file-info`), `ffprobe` через
   `runCommand`, конвертация в нативный FLAC тем же способом, что при импорте из папки
@@ -92,7 +94,8 @@ lossless для админ-машины и ручное скачивание с 
   текста и сохраняет текст в `<аудио>.songtext` (ошибка/отсутствие текста не
   отменяет загрузку аудио).
   401 останавливает задачу («требуется переавторизация»), 429/5xx — ограниченные повторы,
-  истёкшая ссылка — повторный `get-file-info`, отсутствие lossless/недоступность — пропуск
+  истёкшая ссылка — повторный `get-file-info`, отсутствие и lossless, и полного mp3 /
+  недоступность — пропуск
   с причиной.
 - **Токен**: `YandexMusicTokenProvider` читает `/sm-karaoke/system/yandex_music_token.txt`
   при каждом обращении (redirect-фрагмент/часть до `&` поддерживается), статусы
@@ -138,9 +141,10 @@ lossless для админ-машины и ручное скачивание с 
 
 ## Инварианты
 
-- Lossless only: успешная загрузка — только `quality=lossless` и `codec ∈ {flac,
-  flac-mp4}`; preview/lossy не сохраняются; итоговый файл приложения — нативный FLAC
-  (`.flac`), lossless-контейнер `flac-mp4` конвертируется после загрузки.
+- Максимальное качество: при наличии скачивается lossless (`quality=lossless`,
+  `codec ∈ {flac, flac-mp4}`); при его отсутствии — полный mp3 (`quality=nq`,
+  `codec=mp3`). Preview не сохраняется; итоговый файл приложения — нативный FLAC
+  (`.flac`): `flac-mp4` и `mp3` конвертируются после загрузки тем же `ffmpeg`.
 - Новизна — только по `album.id` (`tbl_yandex_music_known_albums`); baseline при первом
   обходе автора, авто-скачивание выкл по умолчанию.
 - Круг авторов: `watched=true` и непустой `ymId`; отдельного фильтра `skip` нет.

@@ -110,4 +110,21 @@ object YandexMusicCrypto {
             else -> false
         }
     }
+
+    /**
+     * Проверить, что расшифрованный файл соответствует допустимому кодеку загрузки:
+     * lossless-контейнер или полный `mp3` (fallback при отсутствии lossless).
+     */
+    fun isSupportedContainer(
+        codec: String,
+        data: ByteArray,
+    ): Boolean {
+        if (data.isEmpty()) return false
+        return when (codec.lowercase()) {
+            "mp3" -> detectContainer(data) == AudioContainer.MP3
+            else ->
+                codec.lowercase() in YandexMusicConfig.LOSSLESS_SUCCESS_CODECS &&
+                    isLosslessContainer(codec, data)
+        }
+    }
 }

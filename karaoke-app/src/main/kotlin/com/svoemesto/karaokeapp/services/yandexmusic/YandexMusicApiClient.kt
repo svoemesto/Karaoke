@@ -130,10 +130,10 @@ class YandexMusicApiClient(
         }
         val qualityOut = info.path("quality").asText("")
         val codec = info.path("codec").asText("")
-        if (qualityOut != "lossless" || codec !in YandexMusicConfig.LOSSLESS_SUCCESS_CODECS) {
+        if (!YandexMusicConfig.isAcceptedDownload(qualityOut, codec)) {
             throw YandexMusicApiException(
                 YandexMusicErrorKind.NO_LOSSLESS,
-                "Трек $trackId: нет lossless (quality=$qualityOut, codec=$codec)",
+                "Трек $trackId: нет lossless или полного mp3 (quality=$qualityOut, codec=$codec)",
             )
         }
         val urls = mutableListOf<String>()

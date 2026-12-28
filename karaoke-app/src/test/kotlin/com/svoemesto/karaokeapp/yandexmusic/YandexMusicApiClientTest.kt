@@ -122,6 +122,9 @@ class YandexMusicApiClientTest {
 
         private const val FILE_INFO_AAC =
             """{"result":{"downloadInfo":{"trackId":"111","quality":"lossless","codec":"aac-mp4","bitrate":192,"transport":"encraw","key":"00","urls":["https://media.example/one"]}}}"""
+
+        private const val FILE_INFO_NQ_MP3 =
+            """{"result":{"downloadInfo":{"trackId":"111","quality":"nq","codec":"mp3","bitrate":320,"transport":"encraw","key":"00112233445566778899aabbccddeeff","urls":["https://media.example/one"]}}}"""
     }
 
     @Test
@@ -149,6 +152,15 @@ class YandexMusicApiClientTest {
         fake.responder = { ex -> respond(ex, 200, FILE_INFO_PREVIEW) }
         val e = assertThrows<YandexMusicApiException> { client().getFileInfo("t", 111L) }
         assertEquals(YandexMusicErrorKind.NO_LOSSLESS, e.kind)
+    }
+
+    @Test
+    fun `полный mp3 при отсутствии lossless принимается как fallback`() {
+        fake.responder = { ex -> respond(ex, 200, FILE_INFO_NQ_MP3) }
+        val result = client().getFileInfo("test-token", 111L)
+        assertEquals("nq", result.quality)
+        assertEquals("mp3", result.codec)
+        assertEquals(1, result.urls.size)
     }
 
     @Test

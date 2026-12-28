@@ -48,6 +48,30 @@ object YandexMusicConfig {
     /** Кодеки, которые считаются успешной lossless-загрузкой. */
     val LOSSLESS_SUCCESS_CODECS: Set<String> = setOf("flac", "flac-mp4")
 
+    /** Качество полного mp3-трека, которое Яндекс отдаёт при отсутствии lossless. */
+    const val FALLBACK_QUALITY: String = "nq"
+
+    /** Кодеки fallback-загрузки: полный mp3, не preview. */
+    val FALLBACK_SUCCESS_CODECS: Set<String> = setOf("mp3")
+
+    /** Проверить, что ответ сервера — lossless-вариант. */
+    fun isLosslessDownload(
+        quality: String,
+        codec: String,
+    ): Boolean = quality == "lossless" && codec.lowercase() in LOSSLESS_SUCCESS_CODECS
+
+    /** Проверить, что ответ сервера — полный mp3 при отсутствии lossless. */
+    fun isFallbackDownload(
+        quality: String,
+        codec: String,
+    ): Boolean = quality == FALLBACK_QUALITY && codec.lowercase() in FALLBACK_SUCCESS_CODECS
+
+    /** Проверить, что ответ сервера допустим для загрузки (lossless или fallback mp3). */
+    fun isAcceptedDownload(
+        quality: String,
+        codec: String,
+    ): Boolean = isLosslessDownload(quality, codec) || isFallbackDownload(quality, codec)
+
     /**
      * Итоговый формат файла приложения: после загрузки lossless-контейнер
      * конвертируется в нативный FLAC (FR-015/FR-023).

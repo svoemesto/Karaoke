@@ -15,6 +15,14 @@
 
 **Title**: follow-up: MP3 без ID3 определяется как AAC
 
+### Workflow
+
+| Шаг | Команда |
+|---|---|
+| Claim | `./tools/tracker.sh claim-issue KARAOKE-480` |
+| Report | `./tools/tracker.sh add-comment KARAOKE-480 --file specs/821-mp3-container-detect/report.md` |
+| Review | `./tools/tracker.sh mark-review KARAOKE-480` |
+
 ## Knowledge References
 
 ### Pre-flight log

@@ -23,7 +23,8 @@ state: {
 ## Hot paths
 
 - **`POST /api/pictures/picturesdigests`** — дайджест.
-- **`POST /api/picture`** — одна картинка.
+- **`POST /api/picture`** — одна картинка; отсутствующая возвращает 404 JSON
+  (`picture_not_found`), а не пустой `200`.
 - **`POST /api/pictures/updatepicture`** — редактировать.
 
 ## Связь

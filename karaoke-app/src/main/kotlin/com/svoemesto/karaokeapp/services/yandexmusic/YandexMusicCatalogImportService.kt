@@ -156,7 +156,7 @@ class YandexMusicCatalogImportService(
                 .eachCount()
                 .maxByOrNull { it.value }
                 ?.key
-                ?: findAlbumIdByFolder(connection, albumDir.toString())
+                ?: findAlbumIdByFolder(albumDir.toString())
                 ?: return CatalogAddResult(
                     status = "error",
                     message = "Не удалось определить локальный альбом после импорта",
@@ -165,7 +165,7 @@ class YandexMusicCatalogImportService(
         val coverFile = File(albumDir.toFile(), YandexMusicConfig.COVER_FILE_NAME)
         val songForCover =
             addedSongs.firstOrNull { it.albumId == localAlbumId }
-                ?: loadSongForAlbum(connection, localAlbumId)
+                ?: loadSongForAlbum(localAlbumId)
         val coverAssigned =
             if (coverFile.isFile && songForCover != null) {
                 if (songForCover.pictureAlbum == null) {
@@ -208,7 +208,7 @@ class YandexMusicCatalogImportService(
             if (linkService.linkTrack(track.trackId, localSong.id)) linkedByFile++
             val actualAudio = Path.of(localSong.rootFolder, "${localSong.fileName}.flac")
             if (Files.isRegularFile(actualAudio)) {
-                updateTrackFilePath(connection, track.trackId, actualAudio.toString())
+                updateTrackFilePath(track.trackId, actualAudio.toString())
             } else {
                 AppLog.warn(
                     category = YandexMusicAlbumService.CATEGORY,
@@ -302,10 +302,8 @@ class YandexMusicCatalogImportService(
         }
     }
 
-    private fun findAlbumIdByFolder(
-        connection: Connection,
-        albumDir: String,
-    ): Long? {
+    private fun findAlbumIdByFolder(albumDir: String): Long? {
+        val connection = database.getConnection() ?: return null
         val sql =
             "SELECT album_id FROM tbl_songs WHERE root_folder = ? AND album_id IS NOT NULL " +
                 "GROUP BY album_id ORDER BY count(*) DESC, album_id LIMIT 1"
@@ -319,11 +317,9 @@ class YandexMusicCatalogImportService(
         }
     }
 
-    private fun loadSongForAlbum(
-        connection: Connection,
-        localAlbumId: Long,
-    ): Song? =
+    private fun loadSongForAlbum(localAlbumId: Long): Song? =
         try {
+            val connection = database.getConnection() ?: return null
             val songId =
                 connection.prepareStatement("SELECT id FROM tbl_songs WHERE album_id = ? ORDER BY id LIMIT 1").use { ps ->
                     ps.setLong(1, localAlbumId)
@@ -340,12 +336,13 @@ class YandexMusicCatalogImportService(
         }
 
     private fun updateTrackFilePath(
-        connection: Connection,
         trackId: Long,
         filePath: String,
     ) {
-        val previousAutoCommit = connection.autoCommit
+        val connection = database.getConnection() ?: return
+        var previousAutoCommit = true
         try {
+            previousAutoCommit = connection.autoCommit
             val updated =
                 connection
                     .prepareStatement("UPDATE ${YandexMusicTrack.TABLE_NAME} SET file_path = ? WHERE track_id = ?")

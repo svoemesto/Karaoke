@@ -98,6 +98,38 @@ class SongDeletionService(
         ) : Outcome
     }
 
+    /** Исход удаления альбома с каскадом по его песням. */
+    sealed interface AlbumOutcome {
+        /** id альбома. */
+        val albumId: Long
+
+        /** Альбом и все его песни удалены (уборка песен поставлена в фон). */
+        data class Deleted(
+            override val albumId: Long,
+            val deletedSongs: Int,
+        ) : AlbumOutcome
+
+        /** Альбома с таким id нет. */
+        data class NotFound(
+            override val albumId: Long,
+        ) : AlbumOutcome
+
+        /** Удаление запрещено: песня не наша или над ней идёт фоновая обработка. */
+        data class Blocked(
+            override val albumId: Long,
+            val songId: Long,
+            val reason: String,
+            val message: String,
+        ) : AlbumOutcome
+
+        /** Отказ базы — альбом не удалён (часть песен могла быть удалена до сбоя). */
+        data class DbError(
+            override val albumId: Long,
+            val message: String,
+            val deletedSongs: Int = 0,
+        ) : AlbumOutcome
+    }
+
     /**
      * Удалить песню.
      *
@@ -239,6 +271,99 @@ class SongDeletionService(
             runId = runId,
             serverError = if (phaseB) null else "server_db_unavailable",
         )
+    }
+
+    /**
+     * Удалить альбом вместе со всеми его песнями.
+     *
+     * Сначала проверяются все песни альбома (владение и отсутствие активного процесса),
+     * затем каждая песня удаляется штатным каскадом [delete] — включая серверную строку
+     * и фоновую уборку файлов/объектов. После удаления песен удаляется запись альбома.
+     *
+     * @param albumId id альбома каталога.
+     * @param initiator кто инициировал удаление.
+     */
+    fun deleteAlbum(
+        albumId: Long,
+        initiator: String,
+    ): AlbumOutcome {
+        val connection =
+            database.getConnection()
+                ?: return AlbumOutcome.DbError(albumId, "нет соединения с БД ${database.name}")
+        val songIds: List<Long>
+        try {
+            val exists =
+                connection.prepareStatement("SELECT 1 FROM tbl_albums WHERE id = ? LIMIT 1").use { ps ->
+                    ps.setLong(1, albumId)
+                    ps.executeQuery().use { rs -> rs.next() }
+                }
+            if (!exists) return AlbumOutcome.NotFound(albumId)
+            songIds =
+                connection.prepareStatement("SELECT id FROM tbl_songs WHERE album_id = ? ORDER BY id").use { ps ->
+                    ps.setLong(1, albumId)
+                    ps.executeQuery().use { rs ->
+                        val result = mutableListOf<Long>()
+                        while (rs.next()) result.add(rs.getLong("id"))
+                        result
+                    }
+                }
+        } catch (e: Exception) {
+            return AlbumOutcome.DbError(albumId, e.toString())
+        }
+
+        // Предпроверка до любых изменений: если хоть одна песня не наша или занята,
+        // альбом не трогаем целиком.
+        for (songId in songIds) {
+            val song =
+                Song.loadFromDbById(
+                    id = songId,
+                    database = database,
+                    storageService = storageServiceProvider(),
+                    storageApiClient = storageApiClientProvider(),
+                ) ?: continue
+            ownershipProblem(song)?.let { (reason, message) ->
+                return AlbumOutcome.Blocked(albumId, songId, reason, message)
+            }
+            if (KaraokeProcess.hasActiveProcess(songId, database)) {
+                return AlbumOutcome.Blocked(
+                    albumId,
+                    songId,
+                    "process_running",
+                    "Над песней #$songId идёт фоновая обработка — удаление альбома запрещено.",
+                )
+            }
+        }
+
+        var deletedSongs = 0
+        for (songId in songIds) {
+            when (val outcome = delete(songId, initiator)) {
+                is Outcome.Deleted -> deletedSongs++
+                is Outcome.AlreadyDeleted -> deletedSongs++
+                is Outcome.NotFound -> Unit
+                is Outcome.Blocked ->
+                    return AlbumOutcome.Blocked(albumId, songId, outcome.reason, outcome.message)
+                is Outcome.DbError -> return AlbumOutcome.DbError(albumId, outcome.message, deletedSongs)
+            }
+        }
+
+        try {
+            val deleteConnection =
+                database.getConnection()
+                    ?: return AlbumOutcome.DbError(albumId, "нет соединения с БД для удаления альбома", deletedSongs)
+            deleteConnection.prepareStatement("DELETE FROM tbl_albums WHERE id = ?").use { ps ->
+                ps.setLong(1, albumId)
+                ps.executeUpdate()
+            }
+        } catch (e: Exception) {
+            return AlbumOutcome.DbError(albumId, "не удалось удалить запись альбома: ${e.message ?: e.javaClass.simpleName}", deletedSongs)
+        }
+        log.info(
+            "event=album.delete.ok code=SONG-DELETE-004 albumId={} deletedSongs={} initiator={}",
+            albumId,
+            deletedSongs,
+            initiator,
+        )
+        return AlbumOutcome.Deleted(albumId, deletedSongs)
     }
 
     /**

@@ -41,6 +41,11 @@ class SongArtifactOwnershipTest {
     }
 
     @Test
+    fun `текст песни songtext - свой файл`() {
+        assertTrue(SongArtifactOwnership.isOwnArtifact(song, "Песня.songtext"))
+    }
+
+    @Test
     fun `имя файла песни без продолжения - свой файл`() {
         assertTrue(SongArtifactOwnership.isOwnArtifact(song, "Песня"))
     }
@@ -111,6 +116,19 @@ class SongArtifactOwnershipTest {
         assertTrue(own.all { it.name.startsWith("Песня") })
         assertFalse(own.any { it.name.contains("длинная версия") })
         assertFalse(own.any { it.name.startsWith("Другая") })
+    }
+
+    @Test
+    fun `обход папки альбома включает sidecar текста`(
+        @TempDir tmp: Path,
+    ) {
+        val album = File(tmp.toFile(), "2020 - Альбом").apply { mkdirs() }
+        File(album, "Песня.flac").writeText("x")
+        File(album, "Песня.songtext").writeText("текст")
+
+        val own = SongArtifactOwnership.collectOwnArtifacts(album.path, song)
+
+        assertTrue(own.any { it.name == "Песня.songtext" }, "sidecar .songtext должен принадлежать песне")
     }
 
     @Test

@@ -7465,7 +7465,47 @@ class ApiController(
     @ResponseBody
     fun apisDeleteAlbum(
         @RequestParam(required = true) id: Long,
-    ): Boolean = Album.delete(id = id, database = WORKING_DATABASE)
+    ): ResponseEntity<Map<String, Any?>> {
+        if (!songDeleteEnabled()) return songDeleteDisabledResponse()
+        return when (val outcome = SongDeletionService().deleteAlbum(id, initiator = "admin")) {
+            is SongDeletionService.AlbumOutcome.Deleted ->
+                ResponseEntity.ok(
+                    mapOf(
+                        "ok" to true,
+                        "status" to "deleted",
+                        "albumId" to outcome.albumId,
+                        "deletedSongs" to outcome.deletedSongs,
+                        "message" to "Альбом и его песни удалены",
+                    ),
+                )
+            is SongDeletionService.AlbumOutcome.NotFound ->
+                ResponseEntity
+                    .status(404)
+                    .body(mapOf("ok" to false, "error" to "album_not_found", "message" to "Альбом не найден."))
+            is SongDeletionService.AlbumOutcome.Blocked ->
+                ResponseEntity
+                    .status(409)
+                    .body(
+                        mapOf(
+                            "ok" to false,
+                            "error" to outcome.reason,
+                            "songId" to outcome.songId,
+                            "message" to outcome.message,
+                        ),
+                    )
+            is SongDeletionService.AlbumOutcome.DbError ->
+                ResponseEntity
+                    .status(500)
+                    .body(
+                        mapOf(
+                            "ok" to false,
+                            "error" to "db_error",
+                            "deletedSongs" to outcome.deletedSongs,
+                            "message" to outcome.message,
+                        ),
+                    )
+        }
+    }
 
     // Переупорядочивание альбомов автора (drag-and-drop в webvue3, модалка "Альбомы автора").
     // ids — все альбомы автора в желаемом порядке отображения, sortOrder = их индекс в списке.

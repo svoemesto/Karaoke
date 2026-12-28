@@ -111,7 +111,7 @@ COMPILATION, BOOTLEG, ARCHIVE, TRIBUTE]` — порядок группировк
 | `POST /api/albums/firstsongid` | id первой песни альбома |
 | `POST /api/albums/createalbum` | Создание |
 | `POST /api/albums/updatealbum` | Обновление |
-| `POST /api/albums/deletealbum` | Удаление |
+| `POST /api/albums/deletealbum` | Удаление альбома вместе со всеми его песнями (каскад `SongDeletionService.deleteAlbum`; 404/409/500 при отказе) |
 | `POST /api/albums/reorderalbums` | Drag-and-drop порядок (`reorderAlbums`) |
 | `POST /api/utils/normalizealbumsortorder` | Разовая нормализация `sort_order` |
 | `GET /api/public/authors/{authorId}/albums?scope=main` | Публичный список альбомов автора (Pass 359, spec 356) для `/zakroma/{id}/albums` |

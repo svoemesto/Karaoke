@@ -467,6 +467,16 @@ class PkgS322SongDataTest {
         assertTrue(deleteAt < fileAt, "сначала строка БД, потом файлы")
     }
 
+    @Test
+    fun `legacy deleteFromDb удаляет sidecar текста songtext`() {
+        val src = songSource()
+        val body = src.substringAfter("fun deleteFromDb(\n        withFiles: Boolean = true,").substringBefore("val messageRecordDelete =")
+        assertTrue(
+            body.contains("YandexMusicConfig.SONGTEXT_EXTENSION"),
+            "legacy-удаление должно включать файл <fileName>.songtext",
+        )
+    }
+
     // ================================================================== BR-107
     @Test
     fun `BR-107 ошибка INSERT не проглатывается`() {

@@ -4175,6 +4175,19 @@ fun dockerCpusFlag(percent: Long): List<String> {
     return listOf("--cpus", String.format(Locale.ROOT, "%.2f", cpus))
 }
 
+// Флаг --gpus для docker run demucs. На машине с несколькими GPU нельзя отдавать контейнеру
+// все устройства: CUDA выбирает самый быстрый GPU, а он может быть занят другим процессом
+// (локальная LLM). DEMUCS_GPU_UUID фиксирует единственную доступную видеокарту; пустое
+// значение сохраняет прежний режим --gpus all.
+fun demucsGpuFlags(
+    device: String = "cuda",
+    gpuUuid: String? = System.getenv("DEMUCS_GPU_UUID"),
+): List<String> {
+    if (device != "cuda") return emptyList()
+    val uuid = gpuUuid?.trim().orEmpty()
+    return if (uuid.isEmpty()) listOf("--gpus", "all") else listOf("--gpus", "device=$uuid")
+}
+
 // Значение для деплой-лимита CPU в docker-compose.yaml (deploy.resources.limits.cpus: "${VAR:-0}"),
 // а не argv-флаг: "docker compose run" не поддерживает --cpus вообще (падает "unknown flag: --cpus"),
 // но применяет deploy.resources.limits.cpus даже без Swarm. "0" — значение docker'а для "без ограничения".
@@ -4799,7 +4812,9 @@ fun executeFinalizeDemucs(params: Map<String, String>): Boolean {
         val retryProcess = KaraokeProcess(song.database)
         retryProcess.name = "[${song.author}] - [${song.album}] - «${song.songName}»"
         retryProcess.status = KaraokeProcessStatuses.WAITING.name
-        retryProcess.priority = 1
+        // Повтор должен исполниться раньше независимых кортежей FF_MP3_* (priority = -1):
+        // иначе они стартуют, пока стемов ещё нет, и падают на отсутствии flac.
+        retryProcess.priority = -2
         retryProcess.command = ""
         retryProcess.type = demucsType
         retryProcess.songId = song.id.toInt()

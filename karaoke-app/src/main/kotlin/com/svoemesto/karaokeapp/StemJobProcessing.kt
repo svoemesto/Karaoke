@@ -37,7 +37,7 @@ fun argsStemJobDemucs(
     val tempFolder = "$PATH_TO_TEMP_STEMJOB_FOLDER/${job.id}"
     val uploadPath = "$tempFolder/upload.${job.originalExt}".rightFileName()
     val flacPath = "$tempFolder/file.flac".rightFileName()
-    val gpuFlags = if (device == "cuda") listOf("--gpus", "all") else emptyList()
+    val gpuFlags = demucsGpuFlags(device)
     val processType = if (job.mode == StemJobMode.DEMUCS5) KaraokeProcessTypes.STEM_JOB_DEMUCS5 else KaraokeProcessTypes.STEM_JOB_DEMUCS2
     val cpuFlags = dockerCpusFlag(cpuLimitPercentForType(processType))
     val demucsScript = if (job.mode == StemJobMode.DEMUCS5) "./demucs5" else "./demucs2"

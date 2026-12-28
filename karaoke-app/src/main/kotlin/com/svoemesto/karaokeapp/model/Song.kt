@@ -2344,7 +2344,7 @@ class Song(
         // очередь повтор без GPU (argsDemucs2RetryCpu) вместо молчаливого "успеха".
 
         val tmpFileName = "file"
-        val gpuFlags = if (device == "cuda") listOf("--gpus", "all") else emptyList()
+        val gpuFlags = demucsGpuFlags(device)
         val cpuFlags = dockerCpusFlag(cpuLimitPercentForType(KaraokeProcessTypes.DEMUCS2))
         return Pair(
             listOf(
@@ -2376,7 +2376,7 @@ class Song(
         // потом копируем оттуда результат. См. комментарий в argsDemucs2 про executeFinalizeDemucs/CPU-повтор.
         // Второй возвращаемый параметр = мапа для энверонмента процессбилдера
         val tmpFileName = "file"
-        val gpuFlags = if (device == "cuda") listOf("--gpus", "all") else emptyList()
+        val gpuFlags = demucsGpuFlags(device)
         val cpuFlags = dockerCpusFlag(cpuLimitPercentForType(KaraokeProcessTypes.DEMUCS5))
         return Pair(
             listOf(

@@ -367,15 +367,23 @@ class KaraokeProcessThread(
                         kp.description = KaraokeProcessWorker.appendOutputTail(kp.description, outputTail(log))
                     }
                     val logFileName =
-                        "$PATH_TO_LOGS/[${Timestamp.from(
-                            Instant.now(),
-                        )}] ${kp.name} - ${kp.description}.log".rightFileName()
+                        KaraokeProcessWorker.logFileNameFor(
+                            timestamp = Timestamp.from(Instant.now()).toString(),
+                            name = kp.name,
+                            description = kp.description,
+                        )
                     try {
                         File(logFileName).writeText(log, Charsets.UTF_8)
                         runCommand(listOf("chmod", "666", logFileName))
                         KaraokeProcessWorker.cleanupOldLogs()
                     } catch (e: Exception) {
-                        println(e.message)
+                        AppLog.warn(
+                            category = KaraokeProcessWorker.CATEGORY,
+                            code = "PROCESS-LOG-001",
+                            event = "process.log.write_failed",
+                            fields = mapOf("file" to logFileName),
+                            error = e,
+                        )
                     }
                 }
 
@@ -718,6 +726,38 @@ class KaraokeProcessWorker {
             val marker = " [вывод]:"
             val clean = base.substringBefore(marker).trimEnd()
             return "$clean$marker\n$tail"
+        }
+
+        /**
+         * Описание шага без многострочного хвоста вывода — для имени файла лога.
+         * После docker-шага в `process_description` дописывается хвост вывода; если
+         * включить его в имя файла, путь превышает лимит и лог не сохраняется
+         * (инцидент 2026-12-28: у DEMUCS2 не было лог-файлов).
+         */
+        fun logDescriptionPart(
+            description: String?,
+            maxLength: Int = 120,
+        ): String {
+            val base = description ?: ""
+            return base
+                .substringBefore(" [вывод]:")
+                .trim()
+                .take(maxLength)
+                .ifBlank { "process" }
+        }
+
+        /**
+         * Безопасное имя файла лога шага: короткое, без перевода строк и с запасом
+         * по длине пути.
+         */
+        fun logFileNameFor(
+            timestamp: String,
+            name: String,
+            description: String?,
+        ): String {
+            val path =
+                "$PATH_TO_LOGS/[$timestamp] $name - ${logDescriptionPart(description)}.log".rightFileName()
+            return if (path.length > 240) path.take(236) + ".log" else path
         }
 
         /**

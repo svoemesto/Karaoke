@@ -10,6 +10,7 @@
           <th>Альбом</th>
           <th>Автор</th>
           <th>Год</th>
+          <th>Тип</th>
           <th>Статус</th>
           <th>Прогресс</th>
           <th>Скачано</th>
@@ -27,6 +28,7 @@
           </td>
           <td>{{ item.authorName }}</td>
           <td>{{ item.year }}</td>
+          <td :title="releaseDetails(item)">{{ item.typeLabel || '—' }}</td>
           <td>{{ statusText(item.status) }}</td>
           <td>{{ item.percentage != null ? Math.round(item.percentage) + '%' : '—' }}</td>
           <td>{{ item.downloaded }}</td>
@@ -122,6 +124,9 @@ export default {
         default:
           return 'нет загрузок'
       }
+    },
+    releaseDetails(item) {
+      return [item.type, item.version].filter((v) => v).join(' / ')
     },
     addToCatalog(item) {
       this.$store.dispatch('ymAddAlbumToCatalog', {

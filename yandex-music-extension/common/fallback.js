@@ -34,6 +34,7 @@ function applyAlbumMeta(track, albumMeta, requestAlbumId) {
   track.albumId = albumMeta.id || track.albumId || requestAlbumId || null
   track.albumTitle = albumMeta.title || track.albumTitle
   track.albumYear = albumMeta.year || track.albumYear
+  track.albumType = albumMeta.type || track.albumType || null
   track.coverUri = albumMeta.coverUri || track.coverUri
   track.author =
     (track.artists && track.artists[0] && track.artists[0].name) ||

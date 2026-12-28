@@ -179,6 +179,8 @@ class YandexMusicAlbumService(
                 year = album.year,
                 releaseDate = parseReleaseDate(album.releaseDate),
                 metaType = album.metaType,
+                releaseType = album.type.orEmpty(),
+                version = album.version.orEmpty(),
                 baseline = false,
                 database = database,
             )
@@ -232,6 +234,8 @@ class YandexMusicAlbumService(
         data class Agg(
             var albumId: Long,
             var title: String = "",
+            var releaseType: String = "",
+            var version: String = "",
             var authorId: Long = 0,
             var year: Int = 0,
             var localAlbumId: Long? = null,
@@ -281,7 +285,7 @@ class YandexMusicAlbumService(
                 }
             connection
                 .prepareStatement(
-                    "SELECT k.album_id, k.title, k.author_id, k.year, k.local_album_id, " +
+                    "SELECT k.album_id, k.title, k.release_type, k.version, k.author_id, k.year, k.local_album_id, " +
                         "al.name AS local_album_name, " +
                         "(SELECT count(*) FROM ${YandexMusicTrack.TABLE_NAME} t WHERE t.album_id = k.album_id " +
                         "AND t.local_song_id IS NOT NULL) AS linked_tracks " +
@@ -293,6 +297,8 @@ class YandexMusicAlbumService(
                             val albumId = rs.getLong("album_id")
                             val agg = map.getOrPut(albumId) { Agg(albumId = albumId) }
                             agg.title = rs.getString("title") ?: ""
+                            agg.releaseType = rs.getString("release_type") ?: ""
+                            agg.version = rs.getString("version") ?: ""
                             agg.authorId = rs.getLong("author_id")
                             agg.year = rs.getInt("year")
                             agg.localAlbumId = rs.getObject("local_album_id")?.let { (it as Number).toLong() }
@@ -401,6 +407,9 @@ class YandexMusicAlbumService(
                 authorId = agg.authorId,
                 authorName = authorNames[agg.authorId] ?: "",
                 year = agg.year,
+                type = agg.releaseType,
+                version = agg.version,
+                typeLabel = YandexMusicReleaseKind.label(agg.releaseType, agg.version, agg.title),
                 status = status,
                 processId = agg.processId,
                 percentage = agg.percentage,
@@ -565,6 +574,8 @@ class YandexMusicAlbumService(
                     year = album.year,
                     releaseDate = parseReleaseDate(album.releaseDate),
                     metaType = album.metaType,
+                    releaseType = album.type.orEmpty(),
+                    version = album.version.orEmpty(),
                     baseline = baseline && isNew,
                     database = database,
                 )
@@ -625,6 +636,9 @@ class YandexMusicAlbumService(
                     albumId = album.id,
                     title = album.title,
                     year = album.year,
+                    type = album.type.orEmpty(),
+                    version = album.version.orEmpty(),
+                    typeLabel = YandexMusicReleaseKind.label(album.type, album.version, album.title),
                     releaseDate = album.releaseDate,
                     metaType = album.metaType,
                     trackCount = album.trackCount,
@@ -954,6 +968,9 @@ data class YandexMusicAlbumItem(
     val albumId: Long,
     val title: String,
     val year: Int,
+    val type: String = "",
+    val version: String = "",
+    val typeLabel: String = "",
     val releaseDate: String?,
     val metaType: String,
     val trackCount: Int,
@@ -988,6 +1005,9 @@ data class YandexMusicDownloadSummaryItem(
     val authorId: Long,
     val authorName: String,
     val year: Int,
+    val type: String = "",
+    val version: String = "",
+    val typeLabel: String = "",
     val status: String,
     val processId: Long?,
     val percentage: Double?,

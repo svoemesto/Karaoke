@@ -1,11 +1,11 @@
 # SQL migrations (deploy/karaoke-db/)
 
 > **Домен**: system (infrastructure)
-> **Компонента**: каталог SQL-миграций проекта (68 файлов на 2026-11-12).
+> **Компонента**: каталог SQL-миграций проекта (72 файла на 2026-12-28).
 
 ## Назначение
 
-`deploy/karaoke-db/*.sql` — **68 миграций** в формате `NN_<name>.sql`.
+`deploy/karaoke-db/*.sql` — **72 миграции** в формате `NN_<name>.sql`.
 Каждая добавляет/изменяет таблицу или индекс.
 
 ## Каталог миграций (по NNN)
@@ -245,6 +245,16 @@ description, short_description, warning, ready_songs_count, total_songs_count
 | Файл | LOCAL | PROD | Что делает |
 |---|---|---|---|
 | `deploy/karaoke-db/63_yandex_music_catalog_links.sql` | применять вручную на LOCAL-БД admin-машины | не требуется | `local_album_id` / `local_song_id` (nullable FK `ON DELETE SET NULL`) в Яндекс-таблицах, индексы, обновление recordhash-триггеров |
+
+Файл идемпотентный (повторное применение ничего не ломает), пригоден для
+initdb-цепочки `deploy/karaoke-db/`. На прод-БД не обязателен: `karaoke-app` на прод
+не разворачивается.
+
+## KARAOKE-480 follow-up (спека 815): миграция 64
+
+| Файл | LOCAL | PROD | Что делает |
+|---|---|---|---|
+| `deploy/karaoke-db/64_yandex_music_album_meta.sql` | применять вручную на LOCAL-БД admin-машины | не требуется | `release_type` и `version` в `tbl_yandex_music_known_albums`, обновление recordhash-триггера |
 
 Файл идемпотентный (повторное применение ничего не ломает), пригоден для
 initdb-цепочки `deploy/karaoke-db/`. На прод-БД не обязателен: `karaoke-app` на прод

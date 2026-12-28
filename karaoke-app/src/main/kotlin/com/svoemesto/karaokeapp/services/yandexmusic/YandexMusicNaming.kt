@@ -15,6 +15,7 @@ data class YandexMusicNamingInput(
     val trackTitle: String,
     val version: String? = null,
     val extension: String,
+    val releaseType: String? = null,
 )
 
 /**
@@ -65,9 +66,9 @@ object YandexMusicNaming {
         includeAuthorDir: Boolean = true,
     ): String =
         if (includeAuthorDir) {
-            albumDir(input.author, input.year, input.albumTitle)
+            albumDir(input.author, input.year, input.albumTitle, input.releaseType)
         } else {
-            albumDirOnly(input.year, input.albumTitle)
+            albumDirOnly(input.year, input.albumTitle, input.releaseType)
         }
 
     /** Каталог альбома относительно корня: `<автор>/<год> - <альбом>`. */
@@ -76,13 +77,15 @@ object YandexMusicNaming {
         author: String,
         year: Int,
         albumTitle: String,
-    ): String = "${sanitizeSegment(author)}/$year - ${sanitizeSegment(albumTitle)}"
+        releaseType: String? = null,
+    ): String = "${sanitizeSegment(author)}/$year - ${sanitizeSegment(YandexMusicReleaseKind.albumFolderTitle(albumTitle, releaseType))}"
 
     /** Каталог альбома без сегмента автора: `<год> - <альбом>` (внутри папки автора). */
     fun albumDirOnly(
         year: Int,
         albumTitle: String,
-    ): String = "$year - ${sanitizeSegment(albumTitle)}"
+        releaseType: String? = null,
+    ): String = "$year - ${sanitizeSegment(YandexMusicReleaseKind.albumFolderTitle(albumTitle, releaseType))}"
 
     /** Имя файла без учёта коллизий. */
     fun fileName(input: YandexMusicNamingInput): String {

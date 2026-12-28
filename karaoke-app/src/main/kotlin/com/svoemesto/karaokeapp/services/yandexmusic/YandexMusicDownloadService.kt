@@ -352,9 +352,9 @@ class YandexMusicDownloadService(
             val coverUri = album.coverUri?.takeIf { it.isNotBlank() } ?: return false
             val relativeDir =
                 if (target.includeAuthorDir) {
-                    YandexMusicNaming.albumDir(authorName, album.year, album.title)
+                    YandexMusicNaming.albumDir(authorName, album.year, album.title, album.type)
                 } else {
-                    YandexMusicNaming.albumDirOnly(album.year, album.title)
+                    YandexMusicNaming.albumDirOnly(album.year, album.title, album.type)
                 }
             val root = target.root.normalize()
             val dir = root.resolve(relativeDir).normalize()
@@ -467,6 +467,7 @@ class YandexMusicDownloadService(
             trackTitle = track.title,
             version = track.version,
             extension = YandexMusicConfig.FINAL_AUDIO_CODEC,
+            releaseType = album.album.type,
         )
 
     /**

@@ -87,9 +87,9 @@ class YandexMusicDownloadExecutor(
             val coverAuthor = downloadService.resolveAuthor(albumTracks.album, musicTracks.first(), authorName)
             val albumDirRelative =
                 if (target.includeAuthorDir) {
-                    YandexMusicNaming.albumDir(coverAuthor, albumTracks.album.year, albumTracks.album.title)
+                    YandexMusicNaming.albumDir(coverAuthor, albumTracks.album.year, albumTracks.album.title, albumTracks.album.type)
                 } else {
-                    YandexMusicNaming.albumDirOnly(albumTracks.album.year, albumTracks.album.title)
+                    YandexMusicNaming.albumDirOnly(albumTracks.album.year, albumTracks.album.title, albumTracks.album.type)
                 }
             val albumDir = target.root.resolve(albumDirRelative).normalize()
             if (pathResolver.isCatalogAlbumFolder(albumDir, authorId)) {

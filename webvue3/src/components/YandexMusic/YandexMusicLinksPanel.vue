@@ -21,6 +21,7 @@
           <th>Автор</th>
           <th>Состояние в базе</th>
           <th>Треки</th>
+          <th>Тип</th>
           <th />
         </tr>
       </thead>
@@ -37,6 +38,7 @@
               <template v-else>не привязан</template>
             </td>
             <td>скачано {{ album.downloadedTracks }}, привязано {{ album.linkedTracks }}</td>
+            <td :title="releaseDetails(album)">{{ album.typeLabel || '—' }}</td>
             <td>
               <button class="ym-btn" :disabled="busy" @click="openTracks(album)">Треки</button>
               <button
@@ -61,7 +63,7 @@
             </td>
           </tr>
           <tr v-if="linkTarget && sameAlbum(linkTarget, album)">
-            <td colspan="5">
+            <td colspan="6">
               <div class="ym-row">
                 <input
                   v-model.trim="linkQuery"
@@ -220,6 +222,9 @@ export default {
     authorName(id) {
       const a = this.authors.find((item) => item.id === id)
       return a ? a.author : ''
+    },
+    releaseDetails(album) {
+      return [album.type, album.version].filter((v) => v).join(' / ')
     },
     sameAlbum(a, b) {
       return a.authorId === b.authorId && a.albumId === b.albumId

@@ -161,6 +161,7 @@ function albumItems(album, tracks) {
         albumId: album.id,
         albumTitle: album.title,
         albumYear: album.year,
+        albumType: album.type || null,
         coverUri: album.coverUri,
         author:
           (t.artists && t.artists[0] && t.artists[0].name) ||
@@ -269,6 +270,7 @@ function buildNamingInput(item, codec) {
     trackTitle: item.title || '',
     version: item.version || null,
     extension: extensionForCodec(codec),
+    releaseType: item.albumType || null,
   }
 }
 
@@ -338,12 +340,13 @@ async function downloadOne(token, item, force, downloadedIds) {
 async function saveCover(item, savedAlbumKeys, report) {
   const url = coverUrl(item.coverUri)
   if (!url) return
-  const key = `${item.author}|${item.albumYear}|${item.albumTitle}`
+  const key = `${item.author}|${item.albumYear}|${item.albumTitle}|${item.albumType || ''}`
   if (savedAlbumKeys.has(key)) return
   savedAlbumKeys.add(key)
   try {
     const bytes = await downloadBytes(url)
-    const filename = 'YandexMusic/' + coverRelativePath(item.author, item.albumYear, item.albumTitle)
+    const filename =
+      'YandexMusic/' + coverRelativePath(item.author, item.albumYear, item.albumTitle, item.albumType || null)
     const ok = await saveFile({ filename, mimeType: 'image/jpeg', bytes, conflictAction: 'overwrite' })
     if (!ok) throw new Error('не удалось сохранить обложку')
   } catch (e) {

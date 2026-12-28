@@ -10,6 +10,7 @@ const read = (relative) => readFileSync(new URL(relative, import.meta.url), 'utf
 const MANUAL = read('../YandexMusicManualPanel.vue')
 const DOWNLOADS = read('../YandexMusicDownloadsPanel.vue')
 const SETTINGS = read('../YandexMusicSettingsPanel.vue')
+const LINKS = read('../YandexMusicLinksPanel.vue')
 const VIEW = read('../../../views/YandexMusicView.vue')
 const STORE = read('../store.js')
 
@@ -48,6 +49,17 @@ describe('KARAOKE-480: компоненты читают Vuex-модуль че�
     assert.match(MANUAL, /Добавить в базу/)
     assert.match(MANUAL, /Скачать и добавить в базу/)
     assert.match(DOWNLOADS, /Добавить в базу/)
+  })
+
+  test('таблицы показывают тип релиза Яндекс-Музыки', () => {
+    for (const [name, source] of [
+      ['YandexMusicManualPanel.vue', MANUAL],
+      ['YandexMusicDownloadsPanel.vue', DOWNLOADS],
+      ['YandexMusicLinksPanel.vue', LINKS],
+    ]) {
+      assert.match(source, /typeLabel/, `${name} показывает typeLabel`)
+      assert.match(source, /<th>Тип<\/th>/, `${name} имеет колонку «Тип»`)
+    }
   })
 })
 

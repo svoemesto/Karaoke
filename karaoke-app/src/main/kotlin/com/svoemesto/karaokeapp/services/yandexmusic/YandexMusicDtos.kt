@@ -10,6 +10,8 @@ data class YandexMusicAlbum(
     val title: String,
     val metaType: String,
     val year: Int,
+    val type: String? = null,
+    val version: String? = null,
     val releaseDate: String? = null,
     val coverUri: String? = null,
     val trackCount: Int = 0,

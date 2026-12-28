@@ -366,7 +366,7 @@ class YandexMusicCatalogLinkService(
     fun listKnownAlbums(authorId: Long?): List<YandexMusicKnownAlbumLinkRow> {
         val connection = database.getConnection() ?: return emptyList()
         val sql =
-            "SELECT k.author_id, k.album_id, k.title, k.year, k.baseline, k.local_album_id, " +
+            "SELECT k.author_id, k.album_id, k.title, k.year, k.release_type, k.version, k.baseline, k.local_album_id, " +
                 "a.author AS local_author, al.name AS local_album_name, " +
                 "(SELECT count(*) FROM ${YandexMusicTrack.TABLE_NAME} t WHERE t.album_id = k.album_id " +
                 "AND t.author_id = k.author_id AND t.status = 'DOWNLOADED') AS downloaded, " +
@@ -389,6 +389,14 @@ class YandexMusicCatalogLinkService(
                                 yandexAlbumId = rs.getLong("album_id"),
                                 title = rs.getString("title") ?: "",
                                 year = rs.getInt("year"),
+                                type = rs.getString("release_type") ?: "",
+                                version = rs.getString("version") ?: "",
+                                typeLabel =
+                                    YandexMusicReleaseKind.label(
+                                        rs.getString("release_type"),
+                                        rs.getString("version"),
+                                        rs.getString("title"),
+                                    ),
                                 baseline = rs.getBoolean("baseline"),
                                 localAlbumId = rs.getObject("local_album_id")?.let { (it as Number).toLong() },
                                 localAuthorName = rs.getString("local_author") ?: "",
@@ -563,6 +571,9 @@ data class YandexMusicKnownAlbumLinkRow(
     val yandexAlbumId: Long,
     val title: String,
     val year: Int,
+    val type: String = "",
+    val version: String = "",
+    val typeLabel: String = "",
     val baseline: Boolean,
     val localAlbumId: Long?,
     val localAuthorName: String,

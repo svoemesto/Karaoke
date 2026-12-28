@@ -88,6 +88,7 @@ export function normalizeTrack(node) {
     albumId,
     albumTitle,
     albumYear,
+    albumType: (firstAlbum && firstAlbum.type) || null,
     coverUri,
     trackNumber: Number(pos) || 0,
     version: typeof node.version === 'string' && node.version ? node.version : null,
@@ -106,6 +107,8 @@ export function normalizeAlbum(node) {
     releaseDate: node.releaseDate || null,
     coverUri: node.coverUri || null,
     trackCount: Number(node.trackCount) || 0,
+    type: node.type || null,
+    version: typeof node.version === 'string' && node.version ? node.version : null,
     artists: Array.isArray(node.artists) ? node.artists.map(normalizeArtist) : [],
   }
 }
@@ -166,6 +169,7 @@ export async function fetchAlbumWithTracks(albumId) {
         norm.albumId = album.id
         norm.albumTitle = album.title
         norm.albumYear = album.year
+        norm.albumType = album.type || null
         norm.coverUri = album.coverUri
         tracks.push(norm)
       }

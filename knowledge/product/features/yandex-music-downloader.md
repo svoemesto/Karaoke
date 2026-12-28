@@ -2,7 +2,7 @@
 
 > **Status**: active
 > **Feature Key**: yandex-music-downloader
-> **Last Updated**: 2026-12-28 (fallback mp3 → FLAC, спека 814)
+> **Last Updated**: 2026-12-28 (тип релиза и метаданные альбома, спека 815)
 > **Spec**: [specs/800-yandex-music-downloader/spec.md](../../../specs/800-yandex-music-downloader/spec.md)
 > **Issue**: KARAOKE-480 (Plane), карта решений KARAOKE-469, source KARAOKE-468
 > **Branch**: `800-yandex-music-downloader`
@@ -69,6 +69,14 @@ API `direct-albums` по `album.id`; первый обход автора фик
   через тот же API-сервис (`checkLegacyTrigger`), без Playwright. Отдельный таймер
   `YandexMusicDownloadScheduler` (`@Scheduled fixedDelay 60s`, `yandexMusicPeriodicCheck`,
   интервал из `yandexMusicPeriodicCheckIntervalMinutes`, дефолт 60).
+  Из metadata API разбираются `type` и `version` альбома; они сохраняются в
+  `tbl_yandex_music_known_albums` (`release_type`, `version`) и возвращаются в API
+  (`/authors/{id}/check`, `/albums`, `/downloads`). Классификация
+  `YandexMusicReleaseKind`: `type=single` — «сингл», `type=live/concert` или
+  `Live`/«Концерт» в `version`/названии — «концертная запись», `type=compilation` —
+  «сборник», прочее — исходный `type`. В таблицах `/yandex-music` есть колонка «Тип».
+  При скачивании альбома-сингла к имени папки добавляется ` (сингл)`
+  (без дублирования, если суффикс уже есть в названии).
 - **Загрузка трека**: `YandexMusicDownloadService` — claim трека в реестре (`DOWNLOADING`,
   `process_id`, `claimed_at` под `pg_advisory_xact_lock` по `track_id`; активный чужой
   claim → skip, `DOWNLOADED`+файл → skip, иначе claim/перезахват), затем `get-file-info`,
@@ -147,6 +155,8 @@ API `direct-albums` по `album.id`; первый обход автора фик
   (`.flac`): `flac-mp4` и `mp3` конвертируются после загрузки тем же `ffmpeg`.
 - Новизна — только по `album.id` (`tbl_yandex_music_known_albums`); baseline при первом
   обходе автора, авто-скачивание выкл по умолчанию.
+- Тип релиза не меняет состав загрузки: сингл скачивается как альбом; суффикс
+  ` (сингл)` влияет только на имя папки.
 - Круг авторов: `watched=true` и непустой `ymId`; отдельного фильтра `skip` нет.
 - Глобальный дедуп по `track.id`: один итоговый файл на трек; повторный трек из другого
   альбома не скачивается.
@@ -192,6 +202,7 @@ API `direct-albums` по `album.id`; первый обход автора фик
   `karaoke-app/.../controllers/YandexMusicController.kt`,
   `karaoke-app/.../model/YandexMusicTrack.kt`, `YandexMusicKnownAlbum.kt`,
   `deploy/karaoke-db/62_yandex_music.sql`, `63_yandex_music_catalog_links.sql`,
+  `64_yandex_music_album_meta.sql`,
   `webvue3/src/views/YandexMusicView.vue`,
   `webvue3/src/components/YandexMusic/`, `yandex-music-extension/`.
 - Runbook токена: [yandex-music-token.md](../../guidelines/runbooks/yandex-music-token.md).

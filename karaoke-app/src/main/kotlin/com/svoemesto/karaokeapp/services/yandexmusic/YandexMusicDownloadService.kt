@@ -195,7 +195,7 @@ class YandexMusicDownloadService(
                         if (!YandexMusicConfig.isAcceptedDownload(it.quality, it.codec)) {
                             throw YandexMusicApiException(
                                 YandexMusicErrorKind.NO_LOSSLESS,
-                                "Трек ${track.id}: нет lossless или полного mp3 (quality=${it.quality}, codec=${it.codec})",
+                                "Трек ${track.id}: нет пригодного полного аудиоформата (quality=${it.quality}, codec=${it.codec})",
                             )
                         }
                         info = it
@@ -866,8 +866,9 @@ class YandexMusicDownloadService(
         private fun expectedFfprobeCodec(codec: String): String? {
             val lower = codec.lowercase()
             return when {
+                lower == "flac" || lower.startsWith("flac-") -> "flac"
+                lower.contains("aac") -> "aac"
                 lower == "mp3" -> "mp3"
-                lower in YandexMusicConfig.LOSSLESS_SUCCESS_CODECS -> "flac"
                 else -> null
             }
         }
@@ -881,7 +882,7 @@ class YandexMusicDownloadService(
             path: Path,
             codec: String,
         ): Boolean {
-            val expectedCodec = expectedFfprobeCodec(codec) ?: return false
+            val expectedCodec = expectedFfprobeCodec(codec)
             return try {
                 val out =
                     runCommand(
@@ -889,6 +890,8 @@ class YandexMusicDownloadService(
                             "ffprobe",
                             "-v",
                             "error",
+                            "-select_streams",
+                            "a:0",
                             "-show_entries",
                             "format=format_name,duration:stream=codec_name",
                             "-of",
@@ -896,7 +899,12 @@ class YandexMusicDownloadService(
                             path.toString(),
                         ),
                     )
-                val hasExpectedCodec = out.lineSequence().any { it.trim() == "codec_name=$expectedCodec" }
+                val hasExpectedCodec =
+                    if (expectedCodec != null) {
+                        out.lineSequence().any { it.trim() == "codec_name=$expectedCodec" }
+                    } else {
+                        out.lineSequence().any { it.trim().startsWith("codec_name=") }
+                    }
                 val duration =
                     out
                         .lineSequence()

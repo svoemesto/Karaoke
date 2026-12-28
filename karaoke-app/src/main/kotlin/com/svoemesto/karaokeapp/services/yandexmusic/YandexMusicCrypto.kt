@@ -11,8 +11,9 @@ import javax.crypto.spec.SecretKeySpec
  */
 enum class AudioContainer {
     FLAC,
-    MP4,
+    ISO_BMFF,
     MP3,
+    AAC,
     UNKNOWN,
 }
 
@@ -82,10 +83,13 @@ object YandexMusicCrypto {
             data[6] == 'y'.code.toByte() &&
             data[7] == 'p'.code.toByte()
         ) {
-            return AudioContainer.MP4
+            return AudioContainer.ISO_BMFF
         }
         if (data[0] == 'I'.code.toByte() && data[1] == 'D'.code.toByte() && data[2] == '3'.code.toByte()) {
             return AudioContainer.MP3
+        }
+        if ((data[0].toInt() and 0xFF) == 0xFF && (data[1].toInt() and 0xF0) == 0xF0) {
+            return AudioContainer.AAC
         }
         if ((data[0].toInt() and 0xFF) == 0xFF && (data[1].toInt() and 0xE0) == 0xE0) {
             return AudioContainer.MP3
@@ -104,27 +108,35 @@ object YandexMusicCrypto {
         data: ByteArray,
     ): Boolean {
         if (data.isEmpty()) return false
-        return when (codec.lowercase()) {
-            "flac" -> detectContainer(data) == AudioContainer.FLAC
-            "flac-mp4" -> detectContainer(data) == AudioContainer.MP4
+        val lower = codec.lowercase()
+        return when {
+            lower == "flac" -> detectContainer(data) == AudioContainer.FLAC
+            lower in YandexMusicConfig.LOSSLESS_SUCCESS_CODECS -> detectContainer(data) == AudioContainer.ISO_BMFF
             else -> false
         }
     }
 
     /**
      * Проверить, что расшифрованный файл соответствует допустимому кодеку загрузки:
-     * lossless-контейнер или полный `mp3` (fallback при отсутствии lossless).
+     * lossless-контейнер, AAC в контейнере или полный `mp3` (fallback при отсутствии lossless).
      */
     fun isSupportedContainer(
         codec: String,
         data: ByteArray,
     ): Boolean {
         if (data.isEmpty()) return false
-        return when (codec.lowercase()) {
-            "mp3" -> detectContainer(data) == AudioContainer.MP3
-            else ->
-                codec.lowercase() in YandexMusicConfig.LOSSLESS_SUCCESS_CODECS &&
-                    isLosslessContainer(codec, data)
+        val container = detectContainer(data)
+        if (container == AudioContainer.UNKNOWN) return false
+        val lower = codec.lowercase()
+        return when {
+            lower == "mp3" -> container == AudioContainer.MP3
+            lower == "flac" -> container == AudioContainer.FLAC
+            lower in YandexMusicConfig.RAW_AAC_CODECS ->
+                container == AudioContainer.AAC || container == AudioContainer.ISO_BMFF
+            lower in YandexMusicConfig.LOSSLESS_SUCCESS_CODECS || lower.contains("aac") ->
+                container == AudioContainer.ISO_BMFF
+            // Неизвестный/будущий формат: ffprobe и ffmpeg проверят и преобразуют его.
+            else -> true
         }
     }
 }

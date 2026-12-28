@@ -167,12 +167,22 @@ export default {
     // BR-396: отказ загрузки картинки виден пользователю (раньше — unhandled rejection).
     try {
       const data = await this.$store.getters.getPictureValuePromise
+      if (!data) throw new Error('Пустой ответ сервера')
       const image = JSON.parse(data)
       await this.$store.dispatch('setPictureCurrent', image)
       await this.$store.dispatch('setPictureSnapshot', image)
       this.pictureFullBase64 = ''
     } catch (error) {
-      this.loadError = error && error.message ? error.message : 'ошибка запроса'
+      let message = ''
+      if (error && error.responseBody) {
+        try {
+          const parsed = JSON.parse(error.responseBody)
+          if (parsed && parsed.message) message = parsed.message
+        } catch {
+          // тело не JSON — покажем общий текст ниже
+        }
+      }
+      this.loadError = message || (error && error.message ? error.message : 'ошибка запроса')
     }
     try {
       this.pictureAutoSave = await this.propAutoSave()

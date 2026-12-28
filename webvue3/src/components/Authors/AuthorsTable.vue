@@ -69,7 +69,7 @@
           <div
             class="fld-picture-preview"
             :style="{ color: currentAuthorId === data.item.id ? 'blue' : 'black' }"
-            @click.left="editPicture(data.item.pictureId)"
+            @click.left="editPicture(data.item)"
           >
             <img
               v-if="data.item.picturePreviewUrl"
@@ -520,9 +520,38 @@ export default {
         })
       }
     },
-    editPicture(id) {
-      this.$store.commit('setPictureCurrentId', id)
+    async editPicture(item) {
+      let pictureId = Number(item.pictureId) || 0
+      if (pictureId <= 0) {
+        try {
+          const result = await this.$store.dispatch('ensureAuthorPicture', item.id)
+          pictureId = Number(result && result.pictureId) || 0
+          if (pictureId > 0) {
+            this.$store.dispatch('loadOneRecord', item.id)
+          }
+        } catch (error) {
+          this.showPictureError(
+            error && error.message ? error.message : 'Не удалось создать картинку автора.',
+          )
+          return
+        }
+      }
+      if (pictureId <= 0) {
+        this.showPictureError('У автора нет картинки в базе.')
+        return
+      }
+      this.$store.commit('setPictureCurrentId', pictureId)
       this.isPictureEditVisible = true
+    },
+    showPictureError(message) {
+      this.customConfirmParams = {
+        isAlert: true,
+        alertType: 'error',
+        header: 'Картинка автора',
+        body: message,
+        timeout: 15,
+      }
+      this.isCustomConfirmVisible = true
     },
 
     openYandexMusicAuthor(item) {

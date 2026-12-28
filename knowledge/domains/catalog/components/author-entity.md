@@ -103,7 +103,10 @@ last_album_vk <> last_album_processed)` — тот же предикат, что
 `Pictures.loadList(whereArgs = mapOf("name" to author), limit = 1,
 ignoreUseInList = true)`. При наличии — `pictureId` и
 `picturePreviewUrl = "/api/picture/file?file=<URLEncoder(storageFileNamePreview)>"`,
-иначе `Pair(0L, "")`. `Author.getAuthorById` используется в `Album.toDTO()`
+иначе `Pair(0L, "")`. Нулевой `pictureId` означает, что записи в `tbl_pictures`
+ещё нет: UI не открывает редактор с `id=0`, а вызывает
+`POST /api/authors/ensurepicture`, который досоздаёт картинку из `LogoAuthor.png`.
+`Author.getAuthorById` используется в `Album.toDTO()`
 для денормализованного `authorName`/картинки автора.
 
 ### `resolveByTerm` — поиск по имени и алиасам

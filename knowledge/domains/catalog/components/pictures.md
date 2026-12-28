@@ -119,6 +119,13 @@ year, album, isAuthorPicture, isAlbumPicture, pathToFolder, fileName)`;
 - **Отдельного `PicturesController` НЕТ.** Обновление и дайджест —
   `ApiController`: `POST /api/pictures/updatepicture`,
   `POST /api/pictures/picturesdigests`.
+- Точечное чтение — `POST /api/picture?id=...`; для отсутствующей картинки
+  (включая `id=0`) возвращается HTTP 404 с JSON `{error: "picture_not_found"}`,
+  а не пустое тело `200` (иначе UI получал `Unexpected end of JSON input`).
+- `POST /api/authors/ensurepicture?authorId=...` создаёт картинку автора из
+  `LogoAuthor.png` через `Song.ensurePictureAuthor()` — для авторов, у которых
+  `AuthorDTO.pictureId = 0`; клик по пустой ячейке в таблицах авторов/альбомов
+  сначала вызывает этот эндпоинт.
 - Отдача файла — `GET /api/picture/file?file=<storageFileName>`
   (`ApiController.kt:6730`); загрузка/скачивание объектов — общий
   `StorageController` (`POST /api/storage/upload`,

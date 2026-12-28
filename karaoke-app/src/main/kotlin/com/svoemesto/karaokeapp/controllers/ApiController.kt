@@ -7193,6 +7193,76 @@ class ApiController(
         return 0L
     }
 
+    /**
+     * Создать картинку автора из локального `LogoAuthor.png`, если записи в `tbl_pictures` ещё нет.
+     *
+     * Нужно для авторов, импортированных без картинки: клик по пустой ячейке в таблице
+     * авторов больше не отправляет `/api/picture?id=0`, а сначала досоздаёт запись.
+     */
+    @PostMapping("/authors/ensurepicture")
+    @ResponseBody
+    fun apisEnsureAuthorPicture(
+        @RequestParam(required = true) authorId: Long,
+    ): ResponseEntity<Map<String, Any?>> {
+        val author =
+            Author.getAuthorById(
+                id = authorId,
+                database = WORKING_DATABASE,
+                storageService = storageService,
+                storageApiClient = storageApiClient,
+            )
+                ?: return ResponseEntity
+                    .status(404)
+                    .body(mapOf("ok" to false, "error" to "author_not_found", "message" to "Автор не найден."))
+        val song =
+            Song
+                .loadListFromDb(
+                    args = mapOf("author" to author.author, "limit" to "1"),
+                    database = WORKING_DATABASE,
+                    storageService = storageService,
+                    storageApiClient = storageApiClient,
+                    withoutMarkersAndText = true,
+                ).firstOrNull()
+                ?: return ResponseEntity
+                    .status(404)
+                    .body(
+                        mapOf(
+                            "ok" to false,
+                            "error" to "author_songs_not_found",
+                            "message" to "У автора нет песен — картинку создать не из чего.",
+                        ),
+                    )
+        val picture =
+            try {
+                song.ensurePictureAuthor()
+            } catch (e: Exception) {
+                return ResponseEntity
+                    .status(500)
+                    .body(
+                        mapOf(
+                            "ok" to false,
+                            "error" to "picture_create_error",
+                            "message" to "Не удалось создать картинку автора: ${e.message ?: e.javaClass.simpleName}",
+                        ),
+                    )
+            } ?: return ResponseEntity
+                .status(404)
+                .body(
+                    mapOf(
+                        "ok" to false,
+                        "error" to "picture_not_created",
+                        "message" to "Не удалось создать картинку автора: нет файла LogoAuthor.png или он не является изображением.",
+                    ),
+                )
+        return ResponseEntity.ok(
+            mapOf(
+                "ok" to true,
+                "pictureId" to picture.id,
+                "picture" to picture.toDTO(),
+            ),
+        )
+    }
+
     @PostMapping("/authors/authorsdigests")
     @ResponseBody
     fun apisAuthorsDigest(
@@ -7762,14 +7832,25 @@ class ApiController(
     @ResponseBody
     fun apisPicture(
         @RequestParam id: String,
-    ): Any? =
-        Pictures
-            .getPictureById(
-                id = id.toLong(),
+    ): ResponseEntity<Any> {
+        val pictureId = id.trim().toLongOrNull()
+        if (pictureId == null || pictureId <= 0L) {
+            return ResponseEntity
+                .status(404)
+                .body(mapOf("ok" to false, "error" to "picture_not_found", "message" to "Картинка не найдена."))
+        }
+        val picture =
+            Pictures.getPictureById(
+                id = pictureId,
                 database = WORKING_DATABASE,
                 storageService = storageService,
                 storageApiClient = storageApiClient,
-            )?.toDTO()
+            )
+        return picture?.let { ResponseEntity.ok(it.toDTO()) }
+            ?: ResponseEntity
+                .status(404)
+                .body(mapOf("ok" to false, "error" to "picture_not_found", "message" to "Картинка не найдена."))
+    }
 
     @PostMapping("/picture/delete")
     @ResponseBody

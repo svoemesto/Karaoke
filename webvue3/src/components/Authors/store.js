@@ -132,6 +132,35 @@ export default {
       let request = { method: 'POST', url: '/api/authors/updateauthor', params: payload }
       return promisedXMLHttpRequest(request)
     },
+    /**
+     * Досоздать картинку автора из `LogoAuthor.png`, если в `tbl_pictures` записи ещё нет.
+     *
+     * @param {number|string} authorId — id автора.
+     * @returns {Promise<object>} `{ok, pictureId, picture}`.
+     */
+    ensureAuthorPicture(ctx, authorId) {
+      return promisedXMLHttpRequest({
+        method: 'POST',
+        url: '/api/authors/ensurepicture',
+        params: { authorId },
+      })
+        .then((data) => JSON.parse(data))
+        .catch((error) => {
+          let message = ''
+          if (error && error.responseBody) {
+            try {
+              const parsed = JSON.parse(error.responseBody)
+              if (parsed && parsed.message) message = parsed.message
+            } catch {
+              // тело не JSON — покажем общий текст ниже
+            }
+          }
+          if (!message) message = (error && error.message) || 'Не удалось создать картинку автора.'
+          const wrapped = new Error(message)
+          wrapped.status = error && error.status
+          throw wrapped
+        })
+    },
     // Бейдж пункта меню «Авторы» (App.vue, по образцу loadChatUnreadCount и
     // loadSubmittedAssignmentsCount). Polling каждые 20 сек из App.vue; при ошибке сети
     // предыдущее значение сохраняется (не сбрасывается в 0 — FR-010 спеки).

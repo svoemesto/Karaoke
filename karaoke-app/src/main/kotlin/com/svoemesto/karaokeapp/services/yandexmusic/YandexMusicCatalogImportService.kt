@@ -98,6 +98,7 @@ class YandexMusicCatalogImportService(
             readKnownAlbum(connection, yandexAlbumId, authorId)
                 ?: return CatalogAddResult("error", message = "Альбом Яндекса не найден в реестре")
         if (known.localAlbumId != null) {
+            ensureAlbumPictures(known.localAlbumId)
             applyAlbumTypeFromYandex(known.localAlbumId, known)
             return CatalogAddResult(
                 status = "already_in_catalog",
@@ -182,11 +183,18 @@ class YandexMusicCatalogImportService(
                 false
             }
 
+        ensureAlbumPictures(localAlbumId)
         for (song in addedSongs) {
-            runCatching {
-                song.ensurePictureAuthor()
-                song.ensurePictureAlbum()
+            try {
                 HealthReport.startRepairAll(song, database, storageService, storageApiClient)
+            } catch (e: Exception) {
+                AppLog.warn(
+                    category = YandexMusicAlbumService.CATEGORY,
+                    code = "YM-CATALOG-004",
+                    event = "yandex_music.catalog.repair_failed",
+                    fields = mapOf("songId" to song.id, "albumId" to localAlbumId),
+                    error = e,
+                )
             }
         }
 
@@ -245,6 +253,38 @@ class YandexMusicCatalogImportService(
             lyricsAvailable = lyricsAvailable,
             coverAssigned = coverAssigned,
         )
+    }
+
+    /**
+     * Досоздать картинки автора и альбома по всем песням локального альбома.
+     *
+     * Выполняется и для уже привязанного альбома: раньше при `already_in_catalog`
+     * картинки не проверялись, и пропущенный `LogoAuthor.png` оставался без записи
+     * в `tbl_pictures` навсегда. Ошибка одной песни не отменяет остальные.
+     */
+    private fun ensureAlbumPictures(localAlbumId: Long) {
+        val songs =
+            Song.loadListFromDb(
+                args = mapOf("album_id" to localAlbumId.toString()),
+                database = database,
+                storageService = storageService,
+                storageApiClient = storageApiClient,
+                withoutMarkersAndText = true,
+            )
+        songs.forEach { song ->
+            try {
+                song.ensurePictureAuthor()
+                song.ensurePictureAlbum()
+            } catch (e: Exception) {
+                AppLog.warn(
+                    category = YandexMusicAlbumService.CATEGORY,
+                    code = "YM-CATALOG-004",
+                    event = "yandex_music.catalog.picture_ensure_failed",
+                    fields = mapOf("songId" to song.id, "albumId" to localAlbumId),
+                    error = e,
+                )
+            }
+        }
     }
 
     private fun readKnownAlbum(

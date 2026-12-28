@@ -84,4 +84,18 @@ class YandexMusicCryptoTest {
         assertFalse(YandexMusicCrypto.isLosslessContainer("mp3", flac))
         assertFalse(YandexMusicCrypto.isLosslessContainer("flac", ByteArray(0)))
     }
+
+    @Test
+    fun `fallback mp3 требует mp3-контейнера`() {
+        val mp3 =
+            ByteArray(16).also {
+                it[0] = 'I'.code.toByte()
+                it[1] = 'D'.code.toByte()
+                it[2] = '3'.code.toByte()
+            }
+        val flac = byteArrayOf('f'.code.toByte(), 'L'.code.toByte(), 'a'.code.toByte(), 'C'.code.toByte(), 0, 0, 0, 34, 0, 0, 0, 0)
+        assertTrue(YandexMusicCrypto.isSupportedContainer("mp3", mp3))
+        assertFalse(YandexMusicCrypto.isSupportedContainer("mp3", flac))
+        assertTrue(YandexMusicCrypto.isSupportedContainer("flac", flac))
+    }
 }

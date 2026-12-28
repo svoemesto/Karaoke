@@ -22,8 +22,19 @@ class YandexMusicConvertTest {
     @Test
     fun `flac-mp4 требует конвертации, нативный flac - нет`() {
         assertTrue(YandexMusicDownloadService.needsFlacConversion("flac-mp4"))
+        assertTrue(YandexMusicDownloadService.needsFlacConversion("mp3"))
         assertFalse(YandexMusicDownloadService.needsFlacConversion("flac"))
         assertFalse(YandexMusicDownloadService.needsFlacConversion("FLAC"))
+    }
+
+    @Test
+    fun `lossless предпочтительнее fallback mp3, preview отклоняется`() {
+        YandexMusicConfig.LOSSLESS_SUCCESS_CODECS.forEach {
+            assertTrue(YandexMusicConfig.isAcceptedDownload("lossless", it))
+        }
+        assertTrue(YandexMusicConfig.isAcceptedDownload("nq", "mp3"))
+        assertFalse(YandexMusicConfig.isAcceptedDownload("preview", "mp3"))
+        assertFalse(YandexMusicConfig.isAcceptedDownload("nq", "aac"))
     }
 
     @Test

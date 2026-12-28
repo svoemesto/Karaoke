@@ -1,5 +1,6 @@
 package com.svoemesto.karaokeapp.controllers
 
+import com.svoemesto.karaokeapp.AppLog
 import com.svoemesto.karaokeapp.KaraokeProperties
 import com.svoemesto.karaokeapp.KaraokeProcessTypes
 import com.svoemesto.karaokeapp.controllers.dto.YandexMusicAlbumDto
@@ -200,6 +201,13 @@ class YandexMusicController {
                 else -> error(HttpStatus.CONFLICT, "ADD_TO_CATALOG_FAILED", result.message)
             }
         } catch (e: Exception) {
+            AppLog.error(
+                category = "YandexMusicController",
+                code = "YM-API-001",
+                event = "yandex_music.add_to_catalog.failed",
+                fields = mapOf("albumId" to albumId, "authorId" to authorId),
+                error = e,
+            )
             error(
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "ADD_TO_CATALOG_FAILED",

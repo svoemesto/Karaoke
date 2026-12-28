@@ -64,8 +64,17 @@ export function limitFileName(base, extension) {
   return result + suffix
 }
 
-export function albumDir(author, year, albumTitle) {
-  return `${sanitizeSegment(author)}/${year} - ${sanitizeSegment(albumTitle)}`
+export function albumFolderTitle(albumTitle, releaseType) {
+  const base = String(albumTitle || '').trim()
+  const suffix = ' (сингл)'
+  if (String(releaseType || '').toLowerCase() === 'single' && !base.toLowerCase().endsWith(suffix)) {
+    return base + suffix
+  }
+  return base
+}
+
+export function albumDir(author, year, albumTitle, releaseType = null) {
+  return `${sanitizeSegment(author)}/${year} - ${sanitizeSegment(albumFolderTitle(albumTitle, releaseType))}`
 }
 
 export function relativePath(input, collisionTrackId = null) {
@@ -75,12 +84,12 @@ export function relativePath(input, collisionTrackId = null) {
     (input.version && String(input.version).trim() ? ` (${sanitizeSegment(input.version)})` : '')
   const suffix = collisionTrackId ? ` [track ${collisionTrackId}]` : ''
   const base = `${input.year} (${String(input.trackNumber).padStart(2, '0')}) [${author}] - ${titleSegment}${suffix}`
-  const dir = albumDir(input.author, input.year, input.albumTitle)
+  const dir = albumDir(input.author, input.year, input.albumTitle, input.releaseType || null)
   return `${dir}/${limitFileName(base, input.extension)}`
 }
 
-export function coverRelativePath(author, year, albumTitle) {
-  return `${albumDir(author, year, albumTitle)}/cover.jpg`
+export function coverRelativePath(author, year, albumTitle, releaseType = null) {
+  return `${albumDir(author, year, albumTitle, releaseType)}/cover.jpg`
 }
 
 export function extensionForCodec(codec) {

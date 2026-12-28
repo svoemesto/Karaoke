@@ -319,6 +319,8 @@ class YandexMusicApiClient(
             title = node.path("title").asText(""),
             metaType = node.path("metaType").asText(""),
             year = node.path("year").asInt(0),
+            type = node.path("type").asText("").takeIf { it.isNotBlank() },
+            version = node.path("version").asText("").takeIf { it.isNotBlank() },
             releaseDate = node.path("releaseDate").asText("").takeIf { it.isNotBlank() },
             coverUri = node.path("coverUri").asText("").takeIf { it.isNotBlank() },
             trackCount = node.path("trackCount").asInt(0),

@@ -23,6 +23,7 @@
             <th>Название</th>
             <th>Год</th>
             <th>Треков</th>
+            <th>Тип</th>
             <th>Статус</th>
             <th />
           </tr>
@@ -33,6 +34,7 @@
             <td>{{ album.title }}</td>
             <td>{{ album.year }}</td>
             <td>{{ album.trackCount }}</td>
+            <td :title="releaseDetails(album)">{{ album.typeLabel || '—' }}</td>
             <td :title="album.message">
               {{ downloadStateText(album.downloadState) }}
               <span v-if="album.baseline">(baseline)</span>
@@ -158,6 +160,9 @@ export default {
         default:
           return 'не загружен'
       }
+    },
+    releaseDetails(album) {
+      return [album.type, album.version].filter((v) => v).join(' / ')
     },
   },
 }

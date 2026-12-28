@@ -48,6 +48,14 @@ class YandexMusicKnownAlbum(
     @KaraokeDbTableField(name = "meta_type")
     var metaType: String = "music"
 
+    /** Тип релиза из metadata API (`single`, `compilation`, `live` и т.п.). */
+    @KaraokeDbTableField(name = "release_type")
+    var releaseType: String = ""
+
+    /** Подзаголовок/версия альбома из metadata API (например, `Live`, `Remix`). */
+    @KaraokeDbTableField(name = "version")
+    var version: String = ""
+
     @KaraokeDbTableField(name = "baseline")
     var baseline: Boolean = false
 
@@ -77,6 +85,8 @@ class YandexMusicKnownAlbum(
             year = year,
             releaseDate = releaseDate?.toString(),
             metaType = metaType,
+            type = releaseType,
+            version = version,
             baseline = baseline,
             discoveredAt = discoveredAt.toString(),
             lastSeenAt = lastSeenAt.toString(),
@@ -175,14 +185,17 @@ class YandexMusicKnownAlbum(
             year: Int,
             releaseDate: Timestamp?,
             metaType: String,
+            releaseType: String = "",
+            version: String = "",
             baseline: Boolean,
             database: KaraokeConnection = WORKING_DATABASE,
         ) {
             val sql =
-                "INSERT INTO $TABLE_NAME (author_id, album_id, title, year, release_date, meta_type, baseline, discovered_at, last_seen_at) " +
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, now(), now()) " +
+                "INSERT INTO $TABLE_NAME (author_id, album_id, title, year, release_date, meta_type, release_type, version, baseline, discovered_at, last_seen_at) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), now()) " +
                     "ON CONFLICT (author_id, album_id) DO UPDATE SET title = EXCLUDED.title, year = EXCLUDED.year, " +
-                    "release_date = EXCLUDED.release_date, meta_type = EXCLUDED.meta_type, last_seen_at = now()"
+                    "release_date = EXCLUDED.release_date, meta_type = EXCLUDED.meta_type, " +
+                    "release_type = EXCLUDED.release_type, version = EXCLUDED.version, last_seen_at = now()"
             connection.prepareStatement(sql).use { ps ->
                 ps.setLong(1, authorId)
                 ps.setLong(2, albumId)
@@ -190,7 +203,9 @@ class YandexMusicKnownAlbum(
                 ps.setInt(4, year)
                 if (releaseDate != null) ps.setTimestamp(5, releaseDate) else ps.setNull(5, java.sql.Types.TIMESTAMP)
                 ps.setString(6, metaType)
-                ps.setBoolean(7, baseline)
+                ps.setString(7, releaseType)
+                ps.setString(8, version)
+                ps.setBoolean(9, baseline)
                 ps.executeUpdate()
             }
         }
@@ -209,6 +224,8 @@ class YandexMusicKnownAlbum(
             e.year = rs.getInt("year")
             e.releaseDate = rs.getTimestamp("release_date")
             e.metaType = rs.getString("meta_type") ?: "music"
+            e.releaseType = rs.getString("release_type") ?: ""
+            e.version = rs.getString("version") ?: ""
             e.baseline = rs.getBoolean("baseline")
             e.discoveredAt = rs.getTimestamp("discovered_at") ?: Timestamp(System.currentTimeMillis())
             e.lastSeenAt = rs.getTimestamp("last_seen_at") ?: Timestamp(System.currentTimeMillis())
@@ -231,6 +248,8 @@ data class YandexMusicKnownAlbumDto(
     val year: Int = 0,
     val releaseDate: String? = null,
     val metaType: String = "music",
+    val type: String = "",
+    val version: String = "",
     val baseline: Boolean = false,
     val discoveredAt: String = "",
     val lastSeenAt: String = "",
@@ -249,6 +268,8 @@ data class YandexMusicKnownAlbumDto(
                 ?.takeIf { it.isNotBlank() }
                 ?.let { runCatching { Timestamp.valueOf(it) }.getOrNull() }
         e.metaType = metaType
+        e.releaseType = type
+        e.version = version
         e.baseline = baseline
         discoveredAt
             .takeIf { it.isNotBlank() }

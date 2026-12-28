@@ -104,6 +104,9 @@ test('коллизия добавляет суффикс track id', () => {
 test('каталог альбома и обложка', () => {
   assert.equal(albumDir('A', 2020, 'B'), 'A/2020 - B')
   assert.equal(coverRelativePath('A', 2020, 'B'), 'A/2020 - B/cover.jpg')
+  assert.equal(albumDir('A', 2020, 'B', 'single'), 'A/2020 - B (сингл)')
+  assert.equal(albumDir('A', 2020, 'B (сингл)', 'single'), 'A/2020 - B (сингл)')
+  assert.equal(coverRelativePath('A', 2020, 'B', 'single'), 'A/2020 - B (сингл)/cover.jpg')
 })
 
 test('длина имени файла не больше 255 байт utf8', () => {

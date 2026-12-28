@@ -5,6 +5,7 @@ import com.svoemesto.karaokeapp.HealthReport
 import com.svoemesto.karaokeapp.KaraokeConnection
 import com.svoemesto.karaokeapp.WORKING_DATABASE
 import com.svoemesto.karaokeapp.model.Album
+import com.svoemesto.karaokeapp.model.AlbumType
 import com.svoemesto.karaokeapp.model.Author
 import com.svoemesto.karaokeapp.model.YandexMusicKnownAlbum
 import com.svoemesto.karaokeapp.model.YandexMusicTrack
@@ -56,6 +57,8 @@ class YandexMusicCatalogImportService(
         val authorId: Long,
         val title: String,
         val year: Int,
+        val releaseType: String,
+        val version: String,
         val localAlbumId: Long?,
     )
 
@@ -95,6 +98,7 @@ class YandexMusicCatalogImportService(
             readKnownAlbum(connection, yandexAlbumId, authorId)
                 ?: return CatalogAddResult("error", message = "Альбом Яндекса не найден в реестре")
         if (known.localAlbumId != null) {
+            applyAlbumTypeFromYandex(known.localAlbumId, known)
             return CatalogAddResult(
                 status = "already_in_catalog",
                 localAlbumId = known.localAlbumId,
@@ -161,6 +165,7 @@ class YandexMusicCatalogImportService(
                     status = "error",
                     message = "Не удалось определить локальный альбом после импорта",
                 )
+        applyAlbumTypeFromYandex(localAlbumId, known)
 
         val coverFile = File(albumDir.toFile(), YandexMusicConfig.COVER_FILE_NAME)
         val songForCover =
@@ -248,7 +253,7 @@ class YandexMusicCatalogImportService(
         authorId: Long?,
     ): KnownAlbumRow? {
         val sql =
-            "SELECT author_id, title, year, local_album_id FROM ${YandexMusicKnownAlbum.TABLE_NAME} " +
+            "SELECT author_id, title, year, release_type, version, local_album_id FROM ${YandexMusicKnownAlbum.TABLE_NAME} " +
                 "WHERE album_id = ?" + (if (authorId != null) " AND author_id = ?" else "") +
                 " ORDER BY id LIMIT 1"
         return try {
@@ -261,6 +266,8 @@ class YandexMusicCatalogImportService(
                         authorId = rs.getLong("author_id"),
                         title = rs.getString("title") ?: "",
                         year = rs.getInt("year"),
+                        releaseType = rs.getString("release_type") ?: "",
+                        version = rs.getString("version") ?: "",
                         localAlbumId = rs.getObject("local_album_id")?.let { (it as Number).toLong() },
                     )
                 }
@@ -314,6 +321,43 @@ class YandexMusicCatalogImportService(
             }
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /**
+     * Проставить типу альбома каталога признак из метаданных Яндекса.
+     *
+     * Значение по умолчанию `STUDIO` перезаписывается только на не-студийный тип;
+     * уже выставленный оператором не-студийный тип сохраняется.
+     *
+     * @see knowledge/product/features/yandex-music-downloader.md
+     */
+    private fun applyAlbumTypeFromYandex(
+        localAlbumId: Long,
+        known: KnownAlbumRow,
+    ) {
+        val mapped = YandexMusicReleaseKind.albumType(known.releaseType, known.version, known.title)
+        if (mapped == AlbumType.STUDIO) return
+        try {
+            val album =
+                Album.getAlbumById(
+                    id = localAlbumId,
+                    database = database,
+                    storageService = storageService,
+                    storageApiClient = storageApiClient,
+                ) ?: return
+            if (album.albumTypeEnum == mapped) return
+            if (album.albumTypeEnum != AlbumType.STUDIO) return
+            album.albumTypeEnum = mapped
+            album.save()
+        } catch (e: Exception) {
+            AppLog.warn(
+                category = YandexMusicAlbumService.CATEGORY,
+                code = "YM-CATALOG-003",
+                event = "yandex_music.catalog.album_type_failed",
+                fields = mapOf("localAlbumId" to localAlbumId, "type" to mapped.dbValue),
+                error = e,
+            )
         }
     }
 

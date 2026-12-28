@@ -1,5 +1,7 @@
 package com.svoemesto.karaokeapp.services.yandexmusic
 
+import com.svoemesto.karaokeapp.model.AlbumType
+
 /**
  * Классификация релиза Яндекс-Музыки для таблиц и имени папки альбома.
  *
@@ -55,6 +57,25 @@ object YandexMusicReleaseKind {
         val base = albumTitle.trim()
         val suffix = " (сингл)"
         return if (isSingle(releaseType) && !base.endsWith(suffix, ignoreCase = true)) base + suffix else base
+    }
+
+    /**
+     * Тип альбома каталога (`tbl_albums.album_type`) по метаданным Яндекса:
+     * сингл → `SINGLE`, концертная запись → `LIVE`, сборник → `COMPILATION`,
+     * остальное → `STUDIO` (значение по умолчанию каталога).
+     */
+    fun albumType(
+        releaseType: String?,
+        version: String?,
+        title: String?,
+    ): AlbumType {
+        val type = releaseType?.trim().orEmpty()
+        return when {
+            isSingle(type) -> AlbumType.SINGLE
+            isConcert(type, version, title) -> AlbumType.LIVE
+            type.equals("compilation", ignoreCase = true) -> AlbumType.COMPILATION
+            else -> AlbumType.STUDIO
+        }
     }
 
     private fun containsConcertMarker(value: String?): Boolean {

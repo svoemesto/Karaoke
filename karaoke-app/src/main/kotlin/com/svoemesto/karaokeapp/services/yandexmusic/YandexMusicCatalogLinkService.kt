@@ -2,6 +2,7 @@ package com.svoemesto.karaokeapp.services.yandexmusic
 
 import com.svoemesto.karaokeapp.WORKING_DATABASE
 import com.svoemesto.karaokeapp.KaraokeConnection
+import com.svoemesto.karaokeapp.model.AlbumType
 import com.svoemesto.karaokeapp.model.YandexMusicKnownAlbum
 import com.svoemesto.karaokeapp.model.YandexMusicTrack
 import java.sql.Connection
@@ -129,7 +130,7 @@ class YandexMusicCatalogLinkService(
         val known =
             connection
                 .prepareStatement(
-                    "SELECT album_id, title, year, local_album_id FROM ${YandexMusicKnownAlbum.TABLE_NAME} WHERE author_id = ?",
+                    "SELECT album_id, title, year, release_type, version, local_album_id FROM ${YandexMusicKnownAlbum.TABLE_NAME} WHERE author_id = ?",
                 ).use { ps ->
                     ps.setLong(1, authorId)
                     ps.executeQuery().use { rs ->
@@ -140,6 +141,8 @@ class YandexMusicCatalogLinkService(
                                     albumId = rs.getLong("album_id"),
                                     title = rs.getString("title") ?: "",
                                     year = rs.getInt("year"),
+                                    releaseType = rs.getString("release_type") ?: "",
+                                    version = rs.getString("version") ?: "",
                                     localAlbumId = rs.getObject("local_album_id")?.let { (it as Number).toLong() },
                                 ),
                             )
@@ -166,9 +169,34 @@ class YandexMusicCatalogLinkService(
                     }
             }
             if (localAlbumId != null) {
+                applyAlbumTypeInTransaction(connection, localAlbumId, row.title, row.releaseType, row.version)
                 autoLinkTracksForAlbum(connection, row.albumId, localAlbumId)
             }
         }
+    }
+
+    /**
+     * Проставить типу связанного локального альбома признак из метаданных Яндекса
+     * (только значение по умолчанию `studio`; выставленный оператором тип сохраняется).
+     */
+    private fun applyAlbumTypeInTransaction(
+        connection: Connection,
+        localAlbumId: Long,
+        title: String,
+        releaseType: String,
+        version: String,
+    ) {
+        val mapped = YandexMusicReleaseKind.albumType(releaseType, version, title)
+        if (mapped == AlbumType.STUDIO) return
+        connection
+            .prepareStatement(
+                "UPDATE tbl_albums SET album_type = ? WHERE id = ? AND album_type = ?",
+            ).use { ps ->
+                ps.setString(1, mapped.dbValue)
+                ps.setLong(2, localAlbumId)
+                ps.setString(3, AlbumType.STUDIO.dbValue)
+                ps.executeUpdate()
+            }
     }
 
     /**
@@ -555,6 +583,8 @@ class YandexMusicCatalogLinkService(
         val albumId: Long,
         val title: String,
         val year: Int,
+        val releaseType: String,
+        val version: String,
         val localAlbumId: Long?,
     )
 

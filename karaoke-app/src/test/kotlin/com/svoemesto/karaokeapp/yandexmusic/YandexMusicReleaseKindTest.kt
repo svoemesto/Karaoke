@@ -2,6 +2,7 @@ package com.svoemesto.karaokeapp.yandexmusic
 
 import com.svoemesto.karaokeapp.services.yandexmusic.YandexMusicNaming
 import com.svoemesto.karaokeapp.services.yandexmusic.YandexMusicReleaseKind
+import com.svoemesto.karaokeapp.model.AlbumType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -48,5 +49,16 @@ class YandexMusicReleaseKindTest {
         assertEquals("7Б/2025 - Песня (сингл)", YandexMusicNaming.albumDir("7Б", 2025, "Песня", "single"))
         assertEquals("2025 - Песня (сингл)", YandexMusicNaming.albumDirOnly(2025, "Песня", "single"))
         assertEquals("7Б/2008 - 7 лет. Юбилейный", YandexMusicNaming.albumDir("7Б", 2008, "7 лет. Юбилейный", null))
+    }
+
+    @Test
+    fun `тип альбома каталога соответствует метаданным Яндекса`() {
+        assertEquals(AlbumType.SINGLE, YandexMusicReleaseKind.albumType("single", null, "Песня"))
+        assertEquals(AlbumType.COMPILATION, YandexMusicReleaseKind.albumType("compilation", null, "Сборник"))
+        assertEquals(AlbumType.LIVE, YandexMusicReleaseKind.albumType("live", null, "Концерт"))
+        assertEquals(AlbumType.LIVE, YandexMusicReleaseKind.albumType(null, "Live", "Альбом"))
+        assertEquals(AlbumType.LIVE, YandexMusicReleaseKind.albumType(null, null, "Концерт в Рок-Сити"))
+        assertEquals(AlbumType.STUDIO, YandexMusicReleaseKind.albumType(null, null, "Альбом"))
+        assertEquals(AlbumType.STUDIO, YandexMusicReleaseKind.albumType(null, "Remix", "Песня"))
     }
 }

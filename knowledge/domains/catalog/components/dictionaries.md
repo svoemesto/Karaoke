@@ -410,3 +410,12 @@ sidecar-отпечатку источника: `<file> [key].json.meta` (раз�
 `doCreateFromFolder` не ищет текст в интернете и не перетирает его дублем/родителем.
 Словари `IdStatus`/`SongType` и их контракты не менялись; см.
 `knowledge/product/features/yandex-music-add-to-catalog.md`.
+
+## 813: GPU для demucs и имя лога шага
+
+`Song.argsDemucs2/5` (и `StemJobProcessing.argsStemJobDemucs`) передают в docker
+`--gpus device=<uuid>` из переменной `DEMUCS_GPU_UUID`, если она задана; пустое
+значение сохраняет `--gpus all`. На машине с несколькими GPU это фиксирует
+единственную видеокарту и не отдаёт demucs GPU, занятый локальной LLM. Словари
+`IdStatus`/`SongType` не менялись; см.
+`knowledge/domains/processing/components/async-process-queue.md`.

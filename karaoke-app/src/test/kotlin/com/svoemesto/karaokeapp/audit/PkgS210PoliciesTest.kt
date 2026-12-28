@@ -152,6 +152,34 @@ class PkgS210PoliciesTest {
         assertNull(LibraryRootPolicy.validateRequestedRoot(other.toString(), album.toString(), roots))
     }
 
+    @Test
+    fun `BR-050 перенос rootFolder допускает только существующий каталог под корнем библиотеки`(
+        @TempDir temp: Path,
+    ) {
+        val root = Files.createDirectories(temp.resolve("library"))
+        val source = Files.createDirectories(root.resolve("author/album"))
+        val target = Files.createDirectories(root.resolve("author/album (сингл)"))
+        val roots = listOf(root.toString())
+
+        assertEquals(
+            target.toString(),
+            LibraryRootPolicy.validateRelocationTarget(target.toString(), roots),
+        )
+        assertEquals(
+            source.toString(),
+            LibraryRootPolicy.validateRelocationTarget(source.toString(), roots),
+        )
+        assertNull(LibraryRootPolicy.validateRelocationTarget("/etc", roots))
+        assertNull(LibraryRootPolicy.validateRelocationTarget("$root/../outside", roots))
+        assertNull(LibraryRootPolicy.validateRelocationTarget("$root/missing", roots))
+        assertNull(LibraryRootPolicy.validateRelocationTarget("relative/path", roots))
+
+        val file = Files.writeString(target.resolve("2026 (01) [Автор] - Песня.flac"), "flac")
+        assertTrue(Files.isRegularFile(file))
+        assertTrue(Song.rootFolderHasSongFile(target.toString(), "2026 (01) [Автор] - Песня"))
+        assertFalse(Song.rootFolderHasSongFile(source.toString(), "2026 (01) [Автор] - Песня"))
+    }
+
     // ------------------------------------------------------------------ BR-063
     @Test
     fun `BR-063 после сетевого вызова пишутся только флаги публикации`() {

@@ -281,6 +281,10 @@ pre-commit вызов через `suppressTriggers` и повторяет хук
   `Song.repairRootFolder()`: кандидат принимается, только если он **единственный**
   и в нём лежит файл этой песни; иначе — fail-closed (WARN, корень не меняем).
   Вызывается из `HealthReport.getHealthReportList` (health-проверка песни).
+  Явная смена через `POST /api/song/update` (спека 817) допускается только на
+  существующий каталог под `PROJECT_ROOT_FOLDERS` (без `..`/симлинков), в котором уже
+  лежит файл этой песни и нет другой песни с тем же именем файла; иначе — 400.
+  Файлы при этом не перемещаются — запись перепривязывается к готовому каталогу.
 - `pictureAuthor` / `pictureAlbum` (BR-074) — **чистое чтение** записи `tbl_pictures`.
   Создание картинки (INSERT + заливка в MinIO) перенесено в явные операции
   `Song.ensurePictureAuthor()` / `Song.ensurePictureAlbum()` (write-путь: импорт,

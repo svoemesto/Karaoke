@@ -64,6 +64,7 @@ Per-feature документ — `knowledge/product/features/<slug>.md`, фор�
 | 22 | [Автоматизация allow-list админ-машины (самовосстановление доступа к прод-каналу)](features/admin-ip-allowlist.md) | `admin-ip-allowlist` |
 | 23 | [Публичный API: счётчик песен по фильтрам (KARAOKE-390)](features/songs-count-api.md) | `songs-count-api` |
 | 24 | [Фильтры каталога не меняют имена при поиске (KARAOKE-445)](features/catalog-name-filters.md) | `catalog-name-filters` |
+| 25 | [Новогодняя акция — бесплатный доступ всей коллекции до 12 января (KARAOKE-489)](features/new-year-promo.md) | `new-year-promo` |
 ## Связанные документы
 
 - [`knowledge/README.md`](../README.md) — главная SSoT-карта, таблица двух профилей.

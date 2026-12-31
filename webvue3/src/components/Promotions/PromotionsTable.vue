@@ -26,6 +26,13 @@
           если товаров в нём ≥ minQty (применяется к SONG, количество считается строго внутри одного
           заказа, в отличие от NTH_FREE, который считает по всем покупкам пользователя за всё время)
         </li>
+        <li>
+          <b>PROMO_PERIOD_PERCENT</b>:
+          {"registeredFrom":"2026-12-31T00:00:00","registeredTo":"2027-01-12T23:59:59","percent":30,"firstPurchaseOnly":true}
+          — скидка % пользователям, зарегистрированным в окне акции (даты ISO-8601 Europe/Moscow),
+          на ПЕРВУЮ покупку (firstPurchaseOnly). Окно применения покупки — validFrom/validTo правила
+          (новогодняя акция и мост после неё, KARAOKE-489)
+        </li>
       </ul>
     </div>
 
@@ -38,6 +45,7 @@
         <option value="NTH_FREE">NTH_FREE</option>
         <option value="HAPPY_HOUR">HAPPY_HOUR</option>
         <option value="CART_BULK_PERCENT">CART_BULK_PERCENT</option>
+        <option value="PROMO_PERIOD_PERCENT">PROMO_PERIOD_PERCENT</option>
       </select>
       <select v-model="newItem.appliesTo">
         <option value="BOTH">Песня + Сайт</option>
@@ -76,6 +84,7 @@
               <option value="NTH_FREE">NTH_FREE</option>
               <option value="HAPPY_HOUR">HAPPY_HOUR</option>
               <option value="CART_BULK_PERCENT">CART_BULK_PERCENT</option>
+              <option value="PROMO_PERIOD_PERCENT">PROMO_PERIOD_PERCENT</option>
             </select>
           </td>
           <td>

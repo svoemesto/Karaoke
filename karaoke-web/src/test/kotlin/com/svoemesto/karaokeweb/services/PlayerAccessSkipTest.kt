@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 
@@ -27,6 +28,16 @@ import org.mockito.Mockito
  * удалением стемов (карточка допускает и такой ответ — тогда правка остаётся defense-in-depth).
  */
 class PlayerAccessSkipTest {
+    companion object {
+        // С KARAOKE-489 evaluate() читает WORKING_DATABASE (флаг акции) — глобалы БД
+        // должны быть инициализированы (прецедент PlayerAccessServiceTest.setUpEnv).
+        @JvmStatic
+        @BeforeAll
+        fun setUpEnv() {
+            KaraokeWebTestEnv.init()
+        }
+    }
+
     private val songId = 42L
     private val premiumUserId = 7L
     private val editorUserId = 9L

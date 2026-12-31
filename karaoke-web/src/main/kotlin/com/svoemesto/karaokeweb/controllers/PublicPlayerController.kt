@@ -14,6 +14,7 @@ import com.svoemesto.karaokeapp.rightFileName
 import com.svoemesto.karaokeapp.services.KaraokeStorageService
 import com.svoemesto.karaokeapp.services.StorageApiClient
 import com.svoemesto.karaokeweb.services.PlayerAccessService
+import com.svoemesto.karaokeweb.services.CatalogFreeAccess
 import com.svoemesto.karaokeweb.services.PlayerGestureUnlockService
 import com.svoemesto.karaokeweb.services.PlayerSongLoader
 import com.svoemesto.karaokeweb.services.SiteUserResolver
@@ -101,6 +102,9 @@ class PublicPlayerController(
     private val siteUserResolver: SiteUserResolver,
     private val mainController: MainController,
     private val shareLinkService: SongShareLinkService,
+    // Новогодняя акция (KARAOKE-489): флаг бесплатного прослушивания всей коллекции.
+    // По умолчанию — живой хелпер; в тестах подменяется fake-подклассом (шов).
+    private val catalogFreeAccess: CatalogFreeAccess = CatalogFreeAccess(),
     @Value("\${storage.proxy-url}") private val minioProxyUrl: String,
 ) {
     private val bucket = "karaoke"
@@ -171,7 +175,10 @@ class PublicPlayerController(
         // (автор/владелец контента, specs/293-skip-author-toggle). Тот же рубеж продублирован в
         // `PlayerAccessService` — он проверяется в момент отдачи байт.
         val contentBlocked = hasSkipTag(song.tags) && me?.canWorkWithSkipped != true
-        val canWatch = ready && !contentBlocked && (song.isFreelyAvailableNow || premium || subscribed || shareGuest)
+        // Новогодняя акция (KARAOKE-489/483): в период акции вся коллекция доступна на
+        // прослушивание всем (FR-001). Флаг НЕ затрагивает canExport (FR-002) и SKIP-гейт.
+        val catalogFreeActive = catalogFreeAccess.isActiveNow(WORKING_DATABASE)
+        val canWatch = ready && !contentBlocked && (song.isFreelyAvailableNow || catalogFreeActive || premium || subscribed || shareGuest)
         val canExport = canWatch && premium && !shareGuest
         // Демо-режим: контент готов, но полного доступа нет — вместо отказа выдаём токен,
         // ограниченный диапазоном (фрагмент "куплет минус отступ под фейд-ин"), чтобы не-премиум
@@ -262,11 +269,14 @@ class PublicPlayerController(
             } else {
                 Subscription.subscribedSongIds(userId, songIds, WORKING_DATABASE, storageService, storageApiClient)
             }
+        // Новогодняя акция (KARAOKE-489/483): одно чтение флага на запрос батча.
+        val catalogFreeActive = catalogFreeAccess.isActiveNow(WORKING_DATABASE)
         val items =
             songIds.associate { id ->
                 val song = loadSong(id)
                 val contentReady = song != null && stemsReady(song)
-                val watchable = contentReady && (song!!.isFreelyAvailableNow || premium || id in subscribedIds)
+                // Новогодняя акция (KARAOKE-489/483): то же акционное слагаемое в батч-решении.
+                val watchable = contentReady && (song!!.isFreelyAvailableNow || catalogFreeActive || premium || id in subscribedIds)
                 id.toString() to mapOf("ready" to watchable, "watchable" to watchable, "contentReady" to contentReady)
             }
         return ResponseEntity.ok(mapOf("items" to items))

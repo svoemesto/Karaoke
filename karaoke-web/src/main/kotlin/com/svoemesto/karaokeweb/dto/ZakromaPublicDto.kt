@@ -113,6 +113,12 @@ data class ZakromaPublicDto(
         fun fromZakroma(
             list: List<Zakroma>,
             canSeeSkipped: Boolean = false,
+            // KARAOKE-489 (косметическая правка каталога): флаг акции «весь каталог бесплатно
+            // до freeAccessUntil». Контроллер считает его ОДИН раз на запрос и передаёт сюда.
+            // Во время акции premium/exclusive песни в Закромах показываются как бесплатно
+            // доступные (зелёная иконка плеера, не «демо»). Прослушивание и без правки открыто
+            // общим гейтом (PlayerAccessService); правка только про отображение.
+            catalogFreeActive: Boolean = false,
         ): List<ZakromaPublicDto> =
             list.map { zak ->
                 ZakromaPublicDto(
@@ -172,7 +178,7 @@ data class ZakromaPublicDto(
                                             airTimestamp = s.airTimestamp,
                                             songSubscriptionAvailable = s.songSubscriptionAvailable,
                                             alwaysFree = s.alwaysFree,
-                                            freelyAvailableNow = s.freelyAvailableNow,
+                                            freelyAvailableNow = s.freelyAvailableNow || catalogFreeActive,
                                             freeAccessWindowEndText = s.freeAccessWindowEndText,
                                             // Pass 239 (specs/239-zakroma-author-songs-batch-render):
                                             // иконка плеера без per-row readiness.

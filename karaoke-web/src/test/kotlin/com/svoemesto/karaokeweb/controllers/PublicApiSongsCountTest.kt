@@ -11,6 +11,7 @@ import com.svoemesto.karaokeapp.services.StorageApiClient
 import com.svoemesto.karaokeweb.dto.PagedSongsDto
 import com.svoemesto.karaokeweb.services.KaraokeWebTestEnv
 import com.svoemesto.karaokeweb.services.SiteUserResolver
+import com.svoemesto.karaokeweb.services.CatalogFreeAccess
 import jakarta.servlet.http.HttpServletRequest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -82,6 +83,7 @@ class PublicApiSongsCountTest {
             storageService = storageService,
             storageApiClient = storageApiClient,
             siteUserResolver = siteUserResolver,
+            catalogFreeAccess = Mockito.mock(CatalogFreeAccess::class.java),
             minioProxyUrl = "",
         )
 
@@ -292,6 +294,7 @@ class PublicApiSongsCountTest {
                 storageService = storageService,
                 storageApiClient = storageApiClient,
                 siteUserResolver = siteUserResolver,
+                catalogFreeAccess = Mockito.mock(CatalogFreeAccess::class.java),
                 minioProxyUrl = "",
             )
 

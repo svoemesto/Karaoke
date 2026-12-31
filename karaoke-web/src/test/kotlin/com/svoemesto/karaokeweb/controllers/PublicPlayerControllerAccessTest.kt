@@ -120,6 +120,7 @@ class PublicPlayerControllerAccessTest {
             storageService = storageService,
             storageApiClient = storageApiClient,
             siteUserResolver = siteUserResolver,
+            catalogFreeAccess = Mockito.mock(CatalogFreeAccess::class.java),
             minioProxyUrl = storageUrl,
         )
 

@@ -33,6 +33,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.svoemesto.karaokeweb.services.SiteUserResolver
 import com.svoemesto.karaokeweb.services.ZakromaStreamProgress
 import com.svoemesto.karaokeweb.services.SkipTag
+import com.svoemesto.karaokeweb.services.CatalogFreeAccess
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -72,6 +73,11 @@ class PublicApiController(
     private val storageService: KaraokeStorageService,
     private val storageApiClient: StorageApiClient,
     private val siteUserResolver: SiteUserResolver,
+    // KARAOKE-489 (косметическая правка каталога): флаг акции «весь каталог бесплатно».
+    // Контроллер читает его ОДИН раз на запрос и прокидывает в DTO каталога — чтобы
+    // Закрома/поиск/альбомы/главная визуально показывали акционный статус (зелёная иконка,
+    // не «демо/платно»). Прослушивание и без этого открыто общим гейтом (PlayerAccessService).
+    private val catalogFreeAccess: CatalogFreeAccess,
     @org.springframework.beans.factory.annotation.Value("\${storage.proxy-url}") private val minioProxyUrl: String,
 ) {
     private val log = LoggerFactory.getLogger(PublicApiController::class.java)
@@ -544,7 +550,8 @@ class PublicApiController(
         // одинаково — null тем, кому видеть SKIP-контент не положено. Раньше REST
         // отдавал его всем, а поток — только привилегированным: расхождение двух
         // представлений одних и тех же данных.
-        return ZakromaPublicDto.fromZakroma(zakroma, canSeeSkipped)
+        // KARAOKE-489: акция в каталожных DTO — один tiny indexed-поиск на запрос.
+        return ZakromaPublicDto.fromZakroma(zakroma, canSeeSkipped, catalogFreeAccess.isActiveNow(WORKING_DATABASE))
     }
 
     /**
@@ -600,6 +607,9 @@ class PublicApiController(
         // с правом работать с SKIP-контентом. Анонимный пользователь — null → false.
         val canSeeSkipped = siteUserResolver.resolve(request)?.canWorkWithSkipped ?: false
         val auth = author ?: ""
+        // KARAOKE-489: флаг акции считаем ОДИН раз на запрос (до стрима) и прокидываем
+        // в каждый song-DTO — same-запросная консистентность отображения.
+        val catalogFreeActive = catalogFreeAccess.isActiveNow(WORKING_DATABASE)
 
         val body =
             StreamingResponseBody { out ->
@@ -757,7 +767,7 @@ class PublicApiController(
                                                 airTimestamp = song.airTimestamp,
                                                 songSubscriptionAvailable = song.songSubscriptionAvailable,
                                                 alwaysFree = song.alwaysFree,
-                                                freelyAvailableNow = song.freelyAvailableNow,
+                                                freelyAvailableNow = song.freelyAvailableNow || catalogFreeActive,
                                                 freeAccessWindowEndText = song.freeAccessWindowEndText,
                                                 // Pass 239: иконка плеера без per-row readiness —
                                                 // persistent-флаги Pass 100 (см. Song.isContentReady).
@@ -1020,6 +1030,9 @@ class PublicApiController(
             siteUserResolver.resolve(request)?.id ?: 0,
         )
 
+        // KARAOKE-489: флаг акции считаем ОДИН раз на запрос (до map по песням) —
+        // same-запросная консистентность и один tiny indexed-поиск, а не N запросов.
+        val catalogFreeActive = catalogFreeAccess.isActiveNow(WORKING_DATABASE)
         val items =
             song.map {
                 // Spec 261 (FR-006): URL превью обложки альбома и автора (поля `albumPictureUrl` /
@@ -1035,6 +1048,7 @@ class PublicApiController(
                         includeDetails = false,
                         albumPictureUrl = albumUrl,
                         authorPictureUrl = authorUrl,
+                        catalogFreeActive = catalogFreeActive,
                     )
                 dto.copy(authorAlias = aliasByAuthor[dto.author.lowercase()] ?: "")
             }
@@ -1272,8 +1286,10 @@ class PublicApiController(
                 // одним batch-запросом (Author.loadIdsByNames) — никаких лишних SQL при пустой БД,
                 // при наличии записи в tbl_authors возвращается её id (null если автор удалён).
                 val authorIds = Author.loadIdsByNames(listOf(s.author), WORKING_DATABASE)
+                // KARAOKE-489: акция в каталожном DTO страницы песни.
+                val catalogFreeActive = catalogFreeAccess.isActiveNow(WORKING_DATABASE)
                 SongPublicDto
-                    .fromSong(s)
+                    .fromSong(s, catalogFreeActive = catalogFreeActive)
                     .copy(assignment = assignmentDto, authorId = authorIds[s.author])
             },
         )

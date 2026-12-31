@@ -85,7 +85,10 @@ CRUD: `TariffsController` (`/api/tariffs/list|create|update|delete`).
 Поля:
 
 - `name` — название правила (`PromoRule.kt:43`).
-- `type` — тип правила (`:46`; константы `TYPE_*` в `:107-121`).
+- `type` — тип правила (`:46`; константы `TYPE_*` в `:107-128`, включая
+  `TYPE_PROMO_PERIOD_PERCENT` `:128` — скидка % пользователям, зарегистрированным
+  в окне акции, на ПЕРВУЮ покупку; params `registeredFrom`/`registeredTo`
+  (ISO-8601 Europe/Moscow), `percent`, `firstPurchaseOnly`; KARAOKE-489, спека 823).
 - `paramsJson` — параметры типа (`:49`); процент скидки живёт
   ЗДЕСЬ, а не отдельным полем.
 - `appliesTo` (`:52`), `isActive` (`:55`), `priority` (`:64`).
@@ -155,6 +158,18 @@ CRUD: `PublicCartController` в karaoke-web.
 Точки вызова: webhook YooKassa, оформление подписки (в т.ч. бесплатная
 акция), checkout корзины, автопродление. Идемпотентность — по признаку
 `status`, без отдельной колонки `fulfilled_at` (миграция не требуется).
+
+**Бонусное начисление +12 дней (KARAOKE-484/489, новогодняя акция)**: скрипт
+`specs/823-new-year-promo/scripts/bonus_484.sql` создаёт строки-маркеры
+`status='CANCELED'` (НЕ PAID), `order_id='bonus-484'`, `promo_applied='NEW_YEAR_484'`
+и сдвигает `sitePremiumUntil` на 12 дней по базе
+`GREATEST(COALESCE(site_premium_until, now()), now())` — хвост оплаченного срока
+сохраняется. PAID-маркеры попали бы в фильтр `latest` шедулера
+`SubscriptionRenewalScheduler.tryRenew` и продлили бы подписку повторно — поэтому
+fulfillPaid-путь для бонуса не используется намеренно. Поздний повтор прогона
+структурно заблокирован guard'ом (маркер завершения `bonus484Completed` в
+`tbl_public_settings` + истёкшее окно `freeAccessUntil` → RAISE EXCEPTION).
+Подробнее: `knowledge/product/features/new-year-promo.md`.
 
 **Участвует в LOCAL↔SERVER SyncRegistry** (см.
 [two-db-sync](../processing/components/two-db-sync.md)).

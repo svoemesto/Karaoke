@@ -1,5 +1,6 @@
 package com.svoemesto.karaokeweb.services
 
+import com.svoemesto.karaokeapp.KaraokeConnection
 import com.svoemesto.karaokeapp.model.Song
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -247,5 +248,52 @@ class PlayerAccessServiceTest {
         val decision = service.evaluate(song(), "", null)
 
         assertFalse(decision.allowed)
+    }
+
+    // --- Новогодняя акция (KARAOKE-489, FR-001..FR-004) ---
+
+    /** Fake флага акции: не читает БД, задаёт состояние окна напрямую (шов каталога). */
+    private class FakeCatalogFreeAccess(
+        private val active: Boolean,
+    ) : CatalogFreeAccess() {
+        override fun isActiveNow(database: KaraokeConnection): Boolean = active
+    }
+
+    private fun serviceWithCatalogFree(active: Boolean): PlayerAccessService =
+        PlayerAccessService(tokenService, shareLinkService, rightsProvider, FakeCatalogFreeAccess(active))
+
+    @Test
+    fun `акция активна — платная песня с токеном даёт полный доступ (catalog_free)`() {
+        val token = tokenService.issueDirectAccessToken(songId, null)
+
+        val decision = serviceWithCatalogFree(true).evaluate(song(), token, null)
+
+        assertTrue(decision.full, "в период акции вся коллекция доступна на прослушивание (FR-001)")
+        assertNull(decision.demoRange)
+        assertEquals(PlayerAccessService.REASON_CATALOG_FREE, decision.reason)
+    }
+
+    @Test
+    fun `акция выключена — обычный путь (демо-фрагмент без прав)`() {
+        val token = tokenService.issueDirectAccessToken(songId, null)
+
+        val decision = serviceWithCatalogFree(false).evaluate(song(), token, null)
+
+        assertFalse(decision.full, "после окончания акции платная песня не бесплатна")
+        assertNotNull(decision.demoRange, "посетитель переходит в демо-режим")
+        assertEquals(PlayerAccessService.REASON_NO_RIGHTS, decision.reason)
+    }
+
+    @Test
+    fun `SKIP-песня — акция не обходит BR-022`() {
+        val skipSong = song()
+        Mockito.`when`(skipSong.tags).thenReturn("SKIP")
+        val token = tokenService.issueDirectAccessToken(songId, null)
+
+        val decision = serviceWithCatalogFree(true).evaluate(skipSong, token, null)
+
+        assertFalse(decision.full, "снятая по требованию правообладателя песня не становится бесплатной")
+        assertFalse(decision.allowed)
+        assertEquals(PlayerAccessService.REASON_SONG_SKIPPED, decision.reason)
     }
 }

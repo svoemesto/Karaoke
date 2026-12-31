@@ -120,6 +120,13 @@ class PromoRule(
         // СТРОГО в рамках одного заказа корзины.
         const val TYPE_CART_BULK_PERCENT = "CART_BULK_PERCENT"
 
+        // Скидка % пользователям, зарегистрированным в указанном окне (params:
+        // {"registeredFrom":"...","registeredTo":"...","percent":30,"firstPurchaseOnly":true},
+        // даты — ISO-8601 Europe/Moscow). Применяется к ПЕРВОЙ покупке (firstPurchaseOnly);
+        // окно применения покупки — validFrom/validTo правила (isCurrentlyActive).
+        // Новогодняя акция, мост после акции (KARAOKE-489, FR-008/FR-009).
+        const val TYPE_PROMO_PERIOD_PERCENT = "PROMO_PERIOD_PERCENT"
+
         fun loadAll(
             database: KaraokeConnection,
             storageService: KaraokeStorageService,

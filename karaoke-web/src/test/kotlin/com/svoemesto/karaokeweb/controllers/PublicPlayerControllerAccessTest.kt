@@ -1,19 +1,23 @@
 package com.svoemesto.karaokeweb.controllers
 
 import com.svoemesto.karaokeapp.model.Song
+import com.svoemesto.karaokeapp.KaraokeConnection
 import com.svoemesto.karaokeapp.services.KaraokeStorageService
 import com.svoemesto.karaokeapp.services.StorageApiClient
+import com.svoemesto.karaokeweb.services.CatalogFreeAccess
 import com.svoemesto.karaokeweb.services.PlayerAccessService
 import com.svoemesto.karaokeweb.services.PlayerGestureUnlockService
 import com.svoemesto.karaokeweb.services.PlayerRightsProvider
 import com.svoemesto.karaokeweb.services.PlayerSongLoader
 import com.svoemesto.karaokeweb.services.SiteUserResolver
 import com.svoemesto.karaokeweb.services.SongShareLinkService
+import com.svoemesto.karaokeweb.services.KaraokeWebTestEnv
 import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -37,6 +41,16 @@ import java.net.InetSocketAddress
  * @see specs/557-close-gesture-token-paywall/spec.md
  */
 class PublicPlayerControllerAccessTest {
+    companion object {
+        // Глобалы БД (WORKING_DATABASE) читаются в access()/readiness() с KARAOKE-489 —
+        // без инициализации окружения clinit падает (прецедент PlayerAccessServiceTest).
+        @JvmStatic
+        @BeforeAll
+        fun initEnv() {
+            KaraokeWebTestEnv.init()
+        }
+    }
+
     private val songId = 42L
 
     // Настоящий сервис токенов: он in-memory, без БД — так же, как в проде.
@@ -86,7 +100,7 @@ class PublicPlayerControllerAccessTest {
         storageStub.stop(0)
     }
 
-    private fun playerController(): PublicPlayerController =
+    private fun playerController(catalogFreeAccess: CatalogFreeAccess = CatalogFreeAccess()): PublicPlayerController =
         PublicPlayerController(
             storageService = storageService,
             storageApiClient = storageApiClient,
@@ -96,6 +110,7 @@ class PublicPlayerControllerAccessTest {
             siteUserResolver = siteUserResolver,
             mainController = mainController,
             shareLinkService = shareLinkService,
+            catalogFreeAccess = catalogFreeAccess,
             minioProxyUrl = storageUrl,
         )
 
@@ -183,5 +198,59 @@ class PublicPlayerControllerAccessTest {
             out[offset + 3] = 0x00.toByte() // stereo
         }
         return out
+    }
+
+    // --- Новогодняя акция (KARAOKE-489, FR-001..FR-004) ---
+
+    /** Fake флага акции: не читает БД, задаёт состояние окна напрямую (шов каталога). */
+    private class FakeCatalogFreeAccess(
+        private val active: Boolean,
+    ) : CatalogFreeAccess() {
+        override fun isActiveNow(database: KaraokeConnection): Boolean = active
+    }
+
+    @Test
+    fun `акция активна — аноним смотрит платную песню, экспорт закрыт`() {
+        val controller = playerController(FakeCatalogFreeAccess(true))
+        val answer = controller.access(songId, null, request()).body!!
+
+        assertTrue(answer["canWatch"] == true, "в период акции вся коллекция доступна на прослушивание (FR-001)")
+        assertTrue(answer["canExport"] != true, "экспорт остаётся только у подписчиков (FR-002)")
+        assertTrue(answer["isDemo"] != true, "полный доступ, не демо-фрагмент")
+        assertTrue(answer["token"] != null, "полный токен плеера выдаётся")
+    }
+
+    @Test
+    fun `акция выключена — у анонима обычные правила (демо-фрагмент)`() {
+        val controller = playerController(FakeCatalogFreeAccess(false))
+        val answer = controller.access(songId, null, request()).body!!
+
+        assertTrue(answer["canWatch"] != true, "вне акции платная песня не бесплатна")
+        assertTrue(answer["canExport"] != true, "экспорт закрыт")
+        assertTrue(answer["isDemo"] == true, "демо-режим по обычному правилу")
+    }
+
+    @Test
+    fun `акция активна — батч-readiness возвращает watchable`() {
+        val controller = playerController(FakeCatalogFreeAccess(true))
+        val body = controller.readiness(songId.toString(), request()).body!!
+        val item = (body["items"] as Map<*, *>)[songId.toString()] as Map<*, *>
+
+        assertTrue(item["watchable"] == true, "иконка плеера активна в период акции")
+    }
+
+    @Test
+    fun `SKIP-песня — акция не обходит BR-022`() {
+        val skipSong = Mockito.mock(Song::class.java)
+        Mockito.`when`(skipSong.id).thenReturn(songId)
+        Mockito.`when`(skipSong.isFreelyAvailableNow).thenReturn(false)
+        Mockito.`when`(skipSong.isContentReady).thenReturn(true)
+        Mockito.`when`(skipSong.tags).thenReturn("SKIP")
+        Mockito.`when`(songLoader.load(songId)).thenReturn(skipSong)
+
+        val controller = playerController(FakeCatalogFreeAccess(true))
+        val answer = controller.access(songId, null, request()).body!!
+
+        assertTrue(answer["canWatch"] != true, "снятая по требованию правообладателя песня не становится бесплатной")
     }
 }

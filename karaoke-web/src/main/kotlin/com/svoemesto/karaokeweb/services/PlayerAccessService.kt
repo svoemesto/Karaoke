@@ -1,5 +1,6 @@
 package com.svoemesto.karaokeweb.services
 
+import com.svoemesto.karaokeweb.WORKING_DATABASE
 import com.svoemesto.karaokeapp.model.Song
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -35,6 +36,9 @@ class PlayerAccessService(
     private val tokenService: PlayerGestureUnlockService,
     private val shareLinkService: SongShareLinkService,
     private val rightsProvider: PlayerRightsProvider,
+    // Новогодняя акция (KARAOKE-489): флаг бесплатного прослушивания всей коллекции.
+    // По умолчанию — живой хелпер; в тестах подменяется fake-подклассом (шов).
+    private val catalogFreeAccess: CatalogFreeAccess = CatalogFreeAccess(),
 ) {
     companion object {
         /** Категория журнала отказов (см. knowledge/domains/monitoring/components/log-categories.md). */
@@ -44,6 +48,9 @@ class PlayerAccessService(
         const val REASON_SONG_PUBLIC = "song_public"
         const val REASON_PREMIUM = "premium"
         const val REASON_SUBSCRIPTION = "subscription"
+
+        // Новогодняя акция (KARAOKE-489/483): полный доступ по флагу бесплатного прослушивания.
+        const val REASON_CATALOG_FREE = "catalog_free"
         const val REASON_SHARE_GUEST = "share_guest"
         const val REASON_ASSIGNMENT = "assignment"
         const val REASON_ASSIGNMENT_REVOKED = "assignment_revoked"
@@ -130,12 +137,17 @@ class PlayerAccessService(
         val freelyAvailable = song.isFreelyAvailableNow
         val premium = userId != null && rightsProvider.isPremium(userId)
         val subscribed = userId != null && !premium && rightsProvider.isSubscribedToSong(userId, song.id)
-        val ownRights = freelyAvailable || premium || subscribed
+        // Новогодняя акция (KARAOKE-489/483, FR-001/FR-004): в период акции вся коллекция
+        // доступна на прослушивание — перепроверка здесь симметрична access/readiness: после
+        // даты флаг гаснет, и токен перестает давать полный доступ. SKIP-гейт (BR-022) — выше.
+        val catalogFreeActive = catalogFreeAccess.isActiveNow(WORKING_DATABASE)
+        val ownRights = freelyAvailable || catalogFreeActive || premium || subscribed
 
         if (ownRights) {
             val reason =
                 when {
                     freelyAvailable -> REASON_SONG_PUBLIC
+                    catalogFreeActive -> REASON_CATALOG_FREE
                     premium -> REASON_PREMIUM
                     else -> REASON_SUBSCRIPTION
                 }

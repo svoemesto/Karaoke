@@ -1,17 +1,17 @@
 # Component: karaoke-web services
 
 > **Домен**: [karaoke-web](../domain.md)
-> **Компонента**: детальный каталог 25 services.
+> **Компонента**: детальный каталог 26 services.
 
 
 ## Ответственность | Responsibility
 
 
-детальный каталог 25 services.
+детальный каталог 26 services.
 
 ## Назначение
 
-`karaoke-web/.../services/` — 25 сервисов разного размера (от 27 до
+`karaoke-web/.../services/` — 26 сервисов разного размера (от 27 до
 1130 строк). Здесь — каталог с кратким описанием. Детальные
 документы — по необходимости (Pass 343+).
 
@@ -45,8 +45,9 @@
 | 24 | `StemJobTempCleanupScheduler` | 35 | Cron cleanup temp-файлов (см. [schedulers.md](../../processing/components/schedulers.md)) |
 | 25 | `SiteUserResolver` | 29 | Получение текущего SiteUser (через `SiteAuthInterceptor`) |
 | 26 | `SamplingConfig` | 27 | Конфигурация sampling rates |
+| 27 | `CatalogFreeAccess` | 93 | Флаг новогодней акции: чтение ключа `freeAccessUntil` из `tbl_public_settings`, fail-safe (пусто/бито/ошибка = выкл), без кеша (KARAOKE-489, спека 823) |
 
-**Итого**: в пакете `karaoke-web/.../services/` — 25 `.kt`-файлов.
+**Итого**: в пакете `karaoke-web/.../services/` — 26 `.kt`-файлов.
 `PollingCache` (строка 16) — исключение: с Pass 456 его реализация
 живёт в `karaoke-app`, отсюда он только используется.
 
@@ -65,6 +66,7 @@
 | `PriceService` | `computePrice`, `computeCartPrice`, `withOrdinalLock(userId, scope, block)` — сериализация выдачи порядкового номера для `TYPE_NTH_FREE` (аудит BR-005: блокировка покрывает «расчёт цены → создание подписки → запись PAID», иначе параллельные `POST /create` получали один номер и все — 100% скидку). Полосы блокировок фиксированы (64) — карта не растёт. Межпроцессная атомарность требует уникального индекса `(site_user_id, scope, ordinal)` или строки-счётчика с `SELECT … FOR UPDATE` — за владельцем (меняет схему БД) |
 | `PlayerGestureUnlockService` | `describeToken(token, songId): TokenFacts?`, `issueDirectAccessToken(songId, userId)`, `issueDirectAccessTokenForAssignment(songId, assignmentId, userId)`, `issueDemoAccessToken(songId, start, end, userId)`. Метод `registerClick` (распознавание «скрытого жеста») **удалён** 2026-10-24 (спека 557, OpenProject #358) |
 | `PlayerAccessService` | `evaluate(song, token, session): AccessDecision` — правило доступа к байтам/разметке, вычисляется в момент запроса; `isPremiumByToken(song, token)`. Журнал отказов — категория `infra.player.access` |
+| `CatalogFreeAccess` | `isActiveNow(database): Boolean` — флаг бесплатного прослушивания всей коллекции (ключ `freeAccessUntil`, ISO-8601 Europe/Moscow); fail-safe: пусто/невалидно/ошибка чтения → `false` + AppLog.warn (`infra.player.access`, FREE-ACCESS-001/002); шов для теста — `isActiveAt(rawValue, now)` (companion). Без кеша: kill-switch действует немедленно (KARAOKE-489) |
 | `PlayerRightsProvider` | `isPremium(siteUserId)`, `isSubscribedToSong(siteUserId, songId)`, `isAssignmentOwner(assignmentId, siteUserId, songId)` — живой источник прав из БД |
 | `PlayerSongLoader` | `load(id): Song?` — загрузка песни для плеера (вынесена из контроллера, чтобы путь доступ→байты тестировался без БД) |
 | `SamplingFilter` | `shouldSkip(restName, parameters, siteUserId, anonId)`, `dedupCacheSize()` |
@@ -230,7 +232,7 @@ domain](../../storage/domain.md)). Реальный доступ — через 
 
 ## Известные TODO
 
-- [ ] **Каждый из 25 services** — детальный state/contracts (Pass 343+).
+- [ ] **Каждый из 26 services** — детальный state/contracts (Pass 343+).
 - [ ] **`SongShareLinkService`** (1130 строк!) — отдельный документ.
 - [ ] **`EventsBuffer`** — детальный batch flow.
 - [ ] **JWT** — алгоритм подписи, expiration.

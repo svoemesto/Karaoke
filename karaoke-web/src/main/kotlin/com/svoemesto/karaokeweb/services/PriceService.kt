@@ -28,7 +28,9 @@ import java.util.concurrent.locks.ReentrantLock
  * @see archive/docs/features/async-process-queue.md
  */
 @Service
-class PriceService {
+// open — шов для юнит-теста PriceServicePromoPeriodTest (переопределяет paidSubscriptionCount);
+// поведение по умолчанию не меняется (прецедент: open-класс CatalogFreeAccess, KARAOKE-489).
+open class PriceService {
     data class PriceResult(
         val base: Double,
         val discount: Double,
@@ -201,7 +203,20 @@ class PriceService {
     @Suppress("UNCHECKED_CAST")
     private fun asIntList(v: Any?): List<Int> = (v as? List<Any?>)?.mapNotNull { asInt(it, -1).takeIf { n -> n >= 0 } } ?: emptyList()
 
-    private fun discountPercentFor(
+    private fun asBoolean(
+        v: Any?,
+        default: Boolean = false,
+    ): Boolean =
+        when (v) {
+            is Boolean -> v
+            is String -> v.trim().let { s -> s.equals("true", ignoreCase = true) || s == "1" }
+            is Number -> v.toInt() != 0
+            else -> default
+        }
+
+    // internal (не private) — шов для юнит-теста PriceServicePromoPeriodTest (прецедент:
+    // internal-функции в тестях того же модуля, karaoke-app ToolsTest).
+    internal fun discountPercentFor(
         rule: PromoRule,
         tariff: PriceTariff,
         user: SiteUser,
@@ -245,9 +260,63 @@ class PriceService {
                 if (hourOk && dayOk) asDouble(p["percent"]) else 0.0
             }
 
+            // Новогодняя акция, мост после акции (KARAOKE-489, FR-008/FR-009): скидка %
+            // пользователям, зарегистрированным в окне акции (registeredFrom/registeredTo,
+            // ISO-8601 Europe/Moscow), на ПЕРВУЮ покупку (firstPurchaseOnly). Окно применения
+            // покупки проверяется штатно до входа в ветку (loadActive → isCurrentlyActive,
+            // validFrom/validTo). Ordinal-lock BR-005 не нарушается — правило проходит через
+            // штатный computePrice; personalDiscount суммируется поверх (applyPersonalDiscount).
+            PromoRule.TYPE_PROMO_PERIOD_PERCENT -> {
+                val percent = asDouble(p["percent"])
+                if (percent <= 0.0 || !registeredInPromoPeriod(p, user)) return 0.0
+                if (
+                    asBoolean(p["firstPurchaseOnly"], true) &&
+                    paidSubscriptionCount(user.id, tariff.scope, database, storageService, storageApiClient) > 0
+                ) {
+                    return 0.0
+                }
+                percent
+            }
+
             else -> 0.0
         }
     }
+
+    // internal open — шов для теста (счётчик оплаченных подписок; по умолчанию — живая БД).
+    internal open fun paidSubscriptionCount(
+        siteUserId: Long,
+        scope: String,
+        database: KaraokeConnection,
+        storageService: KaraokeStorageService,
+        storageApiClient: StorageApiClient,
+    ): Int = Subscription.countPaid(siteUserId, scope, database, storageService, storageApiClient)
+
+    // Зарегистрирован ли пользователь в окне акции? Даты params — ISO-8601 local в
+    // Europe/Moscow; createdAt пользователя переводится в ту же таймзону. Границы включительны.
+    private fun registeredInPromoPeriod(
+        p: Map<String, Any?>,
+        user: SiteUser,
+    ): Boolean {
+        val from = parseLocalDateTime(p["registeredFrom"]) ?: return false
+        val to = parseLocalDateTime(p["registeredTo"]) ?: return false
+        val createdAt =
+            user.createdAt
+                .toInstant()
+                .atZone(CatalogFreeAccess.MOSCOW_ZONE)
+                .toLocalDateTime()
+        return !createdAt.isBefore(from) && !createdAt.isAfter(to)
+    }
+
+    private fun parseLocalDateTime(v: Any?): LocalDateTime? =
+        when (v) {
+            is String ->
+                try {
+                    LocalDateTime.parse(v.trim())
+                } catch (e: Exception) {
+                    null
+                }
+            else -> null
+        }
 
     companion object {
         /** Число полос блокировки выдачи порядкового номера (степень двойки не обязательна). */

@@ -119,7 +119,9 @@ Real-time checks `player.readiness` (см.
   аудит BR-018): `accessService.evaluate(song, token, session)` →
   `AccessDecision {full, demoRange, shareGuest, reason}`. Основания:
   публичность песни (`Song.isFreelyAvailableNow`), живой премиум, живая
-  подписка на песню, гостевая share-сессия, владение заданием редактора.
+  подписка на песню, гостевая share-сессия, владение заданием редактора;
+  с KARAOKE-489 (спека 823) — флаг акции `CatalogFreeAccess.isActiveNow`
+  (причина `catalog_free`). SKIP-гейт (BR-022) остаётся выше всех оснований.
   Токен — **не право**: он указывает, что проверять (id пользователя, id
   задания). Отказ → `404`; «полный» токен без действующего права →
   понижение до демо-фрагмента. Раньше здесь была «двойная авторизация»
@@ -131,8 +133,11 @@ Real-time checks `player.readiness` (см.
   `subscribed = !premium && isSubscribedToSong(request, id)`,
   `shareGuest = ready && session != null && validateShareSession(...) != null`.
   Отсюда `canWatch = ready && (song.isFreelyAvailableNow || premium ||
-  subscribed || shareGuest)`, `canExport = canWatch && premium && !shareGuest`
+  catalogFreeActive || subscribed || shareGuest)`, `canExport = canWatch && premium && !shareGuest`
   (гость стемы не скачивает), `isDemo = ready && !canWatch`.
+  `catalogFreeActive = catalogFreeAccess.isActiveNow(WORKING_DATABASE)` —
+  флаг новогодней акции (KARAOKE-489): в период акции вся коллекция
+  доступна на прослушивание; экспорт и SKIP-гейт не затрагиваются.
 - Токен выдаётся только при `canWatch || isDemo`:
   `gestureUnlockService.issueDirectAccessToken(id, userId)` либо
   `issueDemoAccessToken(id, demoFragmentStartSeconds, demoFragmentEndSeconds, userId)`.
@@ -144,7 +149,7 @@ Real-time checks `player.readiness` (см.
   (`player:access:denied` — WARN, `player:access:demo` — INFO).
 - `readiness(@RequestParam ids: String, request)` — batch-проверка без MinIO:
   `ids.split(",")` + дедупликация; `contentReady = song.isContentReady`,
-  `watchable = contentReady && (song.isFreelyAvailableNow || premium ||
+  `watchable = contentReady && (song.isFreelyAvailableNow || catalogFreeActive || premium ||
   id in subscribedIds)`; подписки набираются одним запросом
   `Subscription.subscribedSongIds(userId, songIds, ...)`.
 

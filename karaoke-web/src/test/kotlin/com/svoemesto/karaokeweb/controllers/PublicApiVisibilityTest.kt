@@ -5,6 +5,7 @@ import com.svoemesto.karaokeapp.services.KaraokeStorageService
 import com.svoemesto.karaokeapp.services.StorageApiClient
 import com.svoemesto.karaokeweb.dto.ZakromaStreamMetricDto
 import com.svoemesto.karaokeweb.services.SiteUserResolver
+import com.svoemesto.karaokeweb.services.CatalogFreeAccess
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -35,6 +36,7 @@ class PublicApiVisibilityTest {
             storageService = Mockito.mock(KaraokeStorageService::class.java),
             storageApiClient = Mockito.mock(StorageApiClient::class.java),
             siteUserResolver = Mockito.mock(SiteUserResolver::class.java),
+            catalogFreeAccess = Mockito.mock(CatalogFreeAccess::class.java),
             minioProxyUrl = "",
         )
 

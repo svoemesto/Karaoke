@@ -96,6 +96,13 @@ data class SongPublicDto(
             // /api/public/song/{id} через includeDetails=false на странице конкретной песни).
             albumPictureUrl: String = "",
             authorPictureUrl: String = "",
+            // KARAOKE-489 (косметическая правка каталога): флаг акции «весь каталог бесплатно
+            // до freeAccessUntil». Контроллер считает его ОДИН раз на запрос и передаёт сюда;
+            // DTO companion не имеет доступа к БД. OR с индивидуальным окном песни: во время
+            // акции premium/exclusive песни в каталоге показываются как бесплатно доступные
+            // (зелёная иконка плеера, не «демо»). Прослушивание при этом и без правки открыто
+            // общим гейтом (PlayerAccessService); правка только про отображение.
+            catalogFreeActive: Boolean = false,
         ): SongPublicDto =
             SongPublicDto(
                 id = s.id,
@@ -110,7 +117,7 @@ data class SongPublicDto(
                 datePublish = s.datePublish,
                 airTimestamp = s.dateTimePublish?.time,
                 alwaysFree = s.free,
-                freelyAvailableNow = s.isFreelyAvailableNow,
+                freelyAvailableNow = s.isFreelyAvailableNow || catalogFreeActive,
                 freeAccessWindowEndText = s.freeAccessWindowEndText,
                 songPictureUrl = "/api/public/song-picture/${s.id}",
                 formattedTextSong = if (includeDetails) s.formattedTextSong else "",

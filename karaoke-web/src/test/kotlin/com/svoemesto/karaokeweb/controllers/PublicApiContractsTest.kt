@@ -2,13 +2,18 @@ package com.svoemesto.karaokeweb.controllers
 
 import com.svoemesto.karaokeapp.KaraokeConnection
 import com.svoemesto.karaokeapp.model.Zakroma
+import com.svoemesto.karaokeapp.model.ZakromaAlbum
+import com.svoemesto.karaokeapp.model.ZakromaAlbumSong
+import com.svoemesto.karaokeapp.model.Song
 import com.svoemesto.karaokeapp.services.KaraokeStorageService
 import com.svoemesto.karaokeweb.services.PaymentService
 import com.svoemesto.karaokeweb.services.PriceService
+import com.svoemesto.karaokeweb.dto.SongPublicDto
 import com.svoemesto.karaokeapp.services.StorageApiClient
 import com.svoemesto.karaokeweb.dto.ZakromaPublicDto
 import com.svoemesto.karaokeweb.util.TestRepoRoot
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -64,7 +69,7 @@ class PublicApiContractsTest {
             "NDJSON-стрим должен прятать флаг SKIP от тех, кому он не положен",
         )
         assertTrue(
-            text.contains("ZakromaPublicDto.fromZakroma(zakroma, canSeeSkipped)"),
+            text.contains("ZakromaPublicDto.fromZakroma(zakroma, canSeeSkipped, catalogFreeAccess.isActiveNow(WORKING_DATABASE))"),
             "REST-путь должен применять то же правило, что и поток",
         )
     }
@@ -98,6 +103,63 @@ class PublicApiContractsTest {
             ),
             PublicSubscriptionController.TARIFF_SCOPES,
             "список scope должен совпадать с моделью, иначе контракт разойдётся с данными",
+        )
+    }
+
+    // KARAOKE-489 (косметическая правка каталога): во время акции каталожные DTO
+    // (Закрома/поиск/альбомы/страница песни) показывают premium/exclusive песни как
+    // бесплатно доступные — OR флага акции с индивидуальным окном песни. Прослушивание
+    // при этом и без правки открыто общим гейтом (PlayerAccessService); правка — только
+    // отображение (зелёная иконка плеера вместо «демо/платно»).
+    private fun zakromaWithPaidSong(): Zakroma =
+        Zakroma(database = Mockito.mock(KaraokeConnection::class.java)).also { z ->
+            val album = ZakromaAlbum()
+            val song = ZakromaAlbumSong()
+            song.id = 1
+            song.songName = "Premium song"
+            song.freelyAvailableNow = false // индивидуальное окно закрыто
+            album.albumSongs.add(song)
+            z.albums.add(album)
+        }
+
+    @Test
+    fun `акция делает каталожные DTO бесплатно доступными`() {
+        val off =
+            ZakromaPublicDto
+                .fromZakroma(listOf(zakromaWithPaidSong()), canSeeSkipped = false, catalogFreeActive = false)
+                .single()
+                .albums
+                .single()
+                .albumSettings
+                .single()
+        assertFalse(off.freelyAvailableNow, "без акции платная песня не бесплатно доступна")
+
+        val on =
+            ZakromaPublicDto
+                .fromZakroma(listOf(zakromaWithPaidSong()), canSeeSkipped = false, catalogFreeActive = true)
+                .single()
+                .albums
+                .single()
+                .albumSettings
+                .single()
+        assertTrue(on.freelyAvailableNow, "во время акции каталог показывает песню бесплатно доступной")
+
+        // Явные моки зависимостей: default-аргументы Song (KSS_APP/SAC_APP) — lateinit
+        // и в юнит-контексте не инициализированы (прецедент: PkgS326BehaviorTest).
+        val song =
+            Song(
+                database = Mockito.mock(KaraokeConnection::class.java),
+                storageService = Mockito.mock(KaraokeStorageService::class.java),
+                storageApiClient = Mockito.mock(StorageApiClient::class.java),
+            )
+        assertFalse(song.isFreelyAvailableNow, "свежая песня без флагов — не бесплатно доступна")
+        assertTrue(
+            SongPublicDto.fromSong(song, catalogFreeActive = true).freelyAvailableNow,
+            "во время акции поиск/страница песни показывают песню бесплатно доступной",
+        )
+        assertFalse(
+            SongPublicDto.fromSong(song, catalogFreeActive = false).freelyAvailableNow,
+            "без акции обычный флаг песни сохраняется",
         )
     }
 }

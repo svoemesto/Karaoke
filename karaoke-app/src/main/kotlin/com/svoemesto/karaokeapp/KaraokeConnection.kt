@@ -146,9 +146,10 @@ abstract class KaraokeConnection(
      * Теперь соединение валидируется:
      *  - при открытии (всегда — это единственный раз, когда нужно проверить живость);
      *  - после `SQLException` (соединение помечается «битым» и переоткрывается);
-     *  - при простое дольше [CONNECTION_VALIDATION_IDLE_MS] (5 минут) — чтобы
-     *    «протухшее» соединение, о котором никто не знает (например, после
-     *    перезапуска БД), всё-таки обнаруживалось.
+     *  - при простое дольше [CONNECTION_VALIDATION_IDLE_MS] (4 минуты, KARAOKE-481 —
+     *    зазор ниже `proxy_timeout 300s` nginx) — чтобы «протухшее» соединение,
+     *    о котором никто не знает (например, после перезапуска БД), всё-таки
+     *    обнаруживалось.
      */
     private val threadLocalLastValidationMs = ThreadLocal<Long>()
 
@@ -161,8 +162,13 @@ abstract class KaraokeConnection(
     /** Как долго соединение может не использоваться, прежде чем будет проверено снова. */
     private val connectionValidationIdleMs: Long = CONNECTION_VALIDATION_IDLE_MS
 
-    /** BR-274: помечает соединение текущего потока «битым» — вызывать после `SQLException`. */
-    fun markConnectionBroken() {
+    /**
+     * BR-274: помечает соединение текущего потока «битым» — вызывать после `SQLException`.
+     *
+     * Метод `open` — шов для тестов (как [getConnection] и [closeThreadConnection]):
+     * подмены могут считать вызовы (KARAOKE-481).
+     */
+    open fun markConnectionBroken() {
         threadLocalPoisoned.set(true)
     }
 
@@ -496,7 +502,13 @@ abstract class KaraokeConnection(
  * pgjdbc — это отдельный запрос к серверу (пустой query). Для удалённой БД
  * (`Connection.remote()`) это десятки тысяч лишних round-trip за прогон.
  *
- * 5 минут — компромисс: «протухшее» соединение (перезапуск БД, обрыв сети)
+ * 4 минуты — компромисс: «протухшее» соединение (перезапуск БД, обрыв сети)
  * обнаруживается за минуты, а не за миллисекунды.
+ *
+ * KARAOKE-481: значение снижено с 5 минут до 4 — ниже `proxy_timeout 300s`
+ * L4-прокси nginx до прод-БД (`deploy/prod-single-host/nginx.conf`): при равенстве
+ * таймаутов соединение могло умереть ровно в момент, когда валидация ещё не
+ * наступила (DB-READ-001, sqlState 08006, EOFException). Зазор 60s даёт
+ * протухшему соединению обнаружиться и переоткрыться ДО обрыва прокси.
  */
-internal const val CONNECTION_VALIDATION_IDLE_MS: Long = 5 * 60 * 1000
+internal const val CONNECTION_VALIDATION_IDLE_MS: Long = 4 * 60 * 1000

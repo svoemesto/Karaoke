@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Методы [KaraokeConnection.getConnection] и [KaraokeConnection.closeThreadConnection]
  * сделаны `open` именно ради таких подмен (см. KDoc `KaraokeConnection`).
  */
-class FakeKaraokeConnection(
+open class FakeKaraokeConnection(
     /** Поддельное JDBC-соединение, которое отдаёт [getConnection] (`null` — «нет БД»). */
     val jdbcConnection: Connection? = null,
     name: String = "FAKE",

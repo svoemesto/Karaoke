@@ -790,6 +790,23 @@ interface KaraokeDbTable {
 
                 return result
             } catch (e: SQLException) {
+                // KARAOKE-481: ошибки уровня соединения (SQLState класс `08`,
+                // 57P01/02/03, сокетные/EOF-исключения в цепочке cause) пробрасываются
+                // наверх НЕЗАВИСИМО от throwOnError — так обёртка
+                // DbAvailability.withRetryOnConnectionFailure (KARAOKE-386) делает
+                // один прозрачный повтор (DB-RETRY-001) на свежем соединении, а сбой
+                // соединения не неотличим от «строк нет» (BR-184). Дефект до правки:
+                // нестрогой режим глотал ошибку, логировал DB-READ-001 и возвращал
+                // emptyList() — повтор не выполнялся (замер 2026-12-31: 59 ошибок
+                // чтения за неделю, 0 событий DB-RETRY-001).
+                // Ошибки SQL-логики (23505, 42601 и т.п.) не трогаются: не повторяются
+                // и не маскируются (FR-003).
+                if (DbAvailability.isConnectionFailure(e)) {
+                    // BR-274/specs/236: помечаем соединение битым — следующий
+                    // getConnection() в этом потоке откроет новый канал.
+                    database.markConnectionBroken()
+                    throw e
+                }
                 // BR-187: SLF4J + объект исключения (ADR local-0005).
                 AppLog.warn(
                     category = CATEGORY,

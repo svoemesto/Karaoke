@@ -3,8 +3,8 @@
 -- Сводная таблица «день x тип события»: одна строка на (day, event_type), переживает 7-дневное
 -- окно сырых tbl_events (источник — FR-001/FR-008: агрегат ДОПОЛНЯЕТ сырьё, retention tbl_events
 -- НЕ меняется; 02:30 UTC джоб агрегирует завершившийся день ДО очистки 03:00 UTC — FR-002).
--- Кто пишет: EventsDailyAggregationService (karaoke-web, джоб EventsDailyAggregationScheduler,
--- cron 30 2 * * * *, флаг KARAOKE_WEB_EVENTS_DAILY_ENABLED). Кто читает: будущий потребитель —
+-- Кто пишет: EventsDailyAggregationService (karaoke-app, джоб EventsDailyAggregationScheduler,
+-- cron 30 2 * * * *, флаг KARAOKE_APP_EVENTS_DAILY_ENABLED). Кто читает: будущий потребитель —
 -- вкладка «тренды» админ-StatsView (отдельная UI-работа вне спеки 825; пока — прямой SQL).
 --
 -- Колонки:
@@ -28,17 +28,15 @@
 -- Идемпотентен (CREATE TABLE IF NOT EXISTS; повторный прогон миграции ничего не ломает).
 -- Рост: ~6 строк/день (<1 МБ/год, SC-003) — таблица живёт навсегда.
 
-CREATE TABLE public.tbl_events_daily (
+CREATE TABLE IF NOT EXISTS public.tbl_events_daily (
     day date NOT NULL,
     event_type character varying(255) NOT NULL,
     events integer NOT NULL DEFAULT 0,
     visitors_human integer NOT NULL DEFAULT 0,
-    visitors_bot integer NOT NULL DEFAULT 0
+    visitors_bot integer NOT NULL DEFAULT 0,
+    CONSTRAINT tbl_events_daily_pkey PRIMARY KEY (day, event_type)
 );
 
 ALTER TABLE public.tbl_events_daily OWNER TO postgres;
 
-ALTER TABLE ONLY public.tbl_events_daily
-    ADD CONSTRAINT tbl_events_daily_pkey PRIMARY KEY (day, event_type);
-
-CREATE INDEX tbl_events_daily_day_index ON public.tbl_events_daily USING btree (day);
+CREATE INDEX IF NOT EXISTS tbl_events_daily_day_index ON public.tbl_events_daily USING btree (day);

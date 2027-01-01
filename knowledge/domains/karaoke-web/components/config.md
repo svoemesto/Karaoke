@@ -165,7 +165,6 @@ karaoke-app сюда не попадает). Авторизацию делает
 | `karaoke-web.events.sampling-admin` | `KARAOKE_WEB_EVENTS_SAMPLING_ADMIN` | 1 |
 | `karaoke-web.events.dedup-ttl-seconds` | `KARAOKE_WEB_EVENTS_DEDUP_TTL_SECONDS` | 30 |
 | `karaoke-web.events.retention-days` | `KARAOKE_WEB_EVENTS_RETENTION_DAYS` | 7 |
-| `karaoke-web.events.daily-enabled` | `KARAOKE_WEB_EVENTS_DAILY_ENABLED` | `true` (bool) |
 | `karaoke-web.debug-db.enabled` | `KARAOKE_WEB_DEBUG_DB_ENABLED` | `false` |
 | `karaoke-web.debug-db.allowed-ips` | `KARAOKE_WEB_DEBUG_DB_ALLOWED_IPS` | `""` |
 | `karaoke-web.rate-limit.song-picture-per-minute` | `KARAOKE_WEB_RATE_LIMIT_SONG_PICTURE_PER_MINUTE` | 60 |
@@ -228,9 +227,10 @@ karaoke-app сюда не попадает). Авторизацию делает
 
 - `KaraokeProperties` — interceptors (`WebMvcConfig`),
   `SamplingFilter`, `DedupCache`, `EventsRetentionScheduler`,
-  `EventsDailyAggregationScheduler` (флаг `events.daily-enabled`, FR-010),
   `DebugDbAccessGuard`, `RateLimitInterceptor`
-  (см. [services-overview.md](services-overview.md)).
+  (см. [services-overview.md](services-overview.md)). Суточная агрегация
+  `EventsDailyAggregationScheduler` живёт в [karaoke-app](../../processing/components/schedulers.md)
+  (флаг `karaoke-app.events.daily-enabled`), не здесь.
 - `WebShareProperties` — `SongShareLinkService`, `ShareLinkSweeper`
   (см. [song-share-link-service.md](song-share-link-service.md)).
 - Прямые `@Value`: `KaraokeWebService` (`work-in-container`,

@@ -2,7 +2,13 @@
 
 > **Домен**: [stats](../domain.md)
 > **Компонента**: `tbl_events_daily` + `EventsDailyAggregationService` / `EventsDailyAggregationScheduler`
-> (karaoke-web) — суточная агрегация сырых событий трафика в сводную таблицу «день × тип события».
+> (karaoke-app) — суточная агрегация сырых событий трафика в сводную таблицу «день × тип события».
+>
+> **Размещение (решение владельца 2027-01-01, «Переноси»)**: джоб живёт в `karaoke-app` (admin-машина),
+> а не в `karaoke-web` (прод-тир). Фоновая агрегация открытия из «processing»-контекста не несёт
+> прод-поверхность и не ездит прод-деплоями; все остальные скедулеры проекта — в `karaoke-app`.
+> Сырые `tbl_events` не синхронизируются LOCAL↔SERVER (`SyncTarget` исключает их), поэтому агрегат
+> читает рабочую БД своего процесса — на admin-машине LOCAL (`WORKING_DATABASE` = `Connection.local()`).
 
 ## Ответственность | Responsibility
 
@@ -35,7 +41,8 @@ visitors_bot int, PK(day, event_type)) — живёт навсегда и пер
 - **`EventsDailyAggregationScheduler.aggregate()`** — `@Scheduled(cron = "30 2 * * * *")` (6 полей,
   02:30 UTC); при `!properties.eventsDailyEnabled` — no-op с debug-логом (FR-010); тик в try/catch
   (SQLException + Exception), SLF4J warn, исключение НЕ бросается (FR-009 — иначе Spring снимает задачу,
-  тот же инвариант, что у `EventsRetentionScheduler`).
+  тот же инвариант, что у `EventsRetentionScheduler`). Флаг читается из `EventsDailyProperties`
+  (karaoke-app), а не из web-`KaraokeProperties`.
 - **DDL**: `deploy/karaoke-db/66_events_daily.sql` — `CREATE TABLE IF NOT EXISTS public.tbl_events_daily`
   + PK(day, event_type) + индекс `tbl_events_daily_day_index` (OWNER postgres, стиль 03_events.sql/07_public_settings.sql).
 
@@ -68,17 +75,17 @@ visitors_bot int, PK(day, event_type)) — живёт навсегда и пер
   обновляют строку, не плодят дублей (COUNT по (day, event_type) = 1), значения не растут. Поздно
   пришедшее событие за агрегированный день попадает в сводку при следующем пересчёте окна (окно D-7..D-1
   всегда включает его день).
-- **Флаг (FR-010, D-6)**: `karaoke-web.events.daily-enabled` / `KARAOKE_WEB_EVENTS_DAILY_ENABLED`
-  (bool, default `true`) в `KaraokeProperties` (`eventsDailyEnabled`, паттерн `debugDbEnabled`;
-  спека: «по умолчанию — согласованное значение из Assumptions» — Assumptions значение не называет,
-  зафиксировано `true`: фича задумана как постоянная замена аналитической слепоты, отключение —
-  операторский оверрайд, не дефолт).
+- **Флаг (FR-010, D-6)**: `karaoke-app.events.daily-enabled` / `KARAOKE_APP_EVENTS_DAILY_ENABLED`
+  (bool, default `true`) в `EventsDailyProperties` (`eventsDailyEnabled`, `@Configuration`-бин
+  karaoke-app; спека: «по умолчанию — согласованное значение из Assumptions» — Assumptions значение
+  не называет, зафиксировано `true`: фича задумана как постоянная замена аналитической слепоты,
+  отключение — операторский оверрайд, не дефолт).
 - **Сбой БД (FR-009, Edge Case 4)**: ловится в сервисе (false + warn с границами окна) и дублируется
   в джобе (warn с моментом окна) — исключение наружу не выходит, Spring задачу не снимает.
 
 ## Зависимости | Dependencies
 
-- → `KaraokeProperties.eventsDailyEnabled` (флаг, karaoke-web config) и `Connection`/`WORKING_DATABASE`
+- → `EventsDailyProperties.eventsDailyEnabled` (флаг, karaoke-app config) и `Connection`/`WORKING_DATABASE`
   (JDBC без ORM, R-07; паттерн биндинга BR-010 из `EventsBuffer`).
 - → `tbl_events` — источник (append-only, FR-008; retention 03:00 UTC остаётся 7 дней — НЕ меняется,
   вне скоупа; `tbl_events_daily` в `SyncRegistry` НЕ добавляется — решение о синке за владельцем).

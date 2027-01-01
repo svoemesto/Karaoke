@@ -84,6 +84,8 @@ event=db.connect.failed code=DB-CONNECT-001 target=SERVER thread=http-nio-1 host
 | `HEALTH-POOL-001/002` | `health.recompute.failed` / `health.waiting_task.failed` | Не пересчиталось здоровье песни (`songId=`/`task=`) | Смотреть БД |
 | `HEALTH-REPORT-001` | `health.enqueue.waiting.failed` | Не встали в очередь ожидающие задачи | Смотреть БД и очередь |
 | `SYNC-SCHED-001/002` | `sync.scheduler.target.failed` / `sync.scheduler.tick.failed` | Ошибка автосинка (`target=`/`startedAt=`) | Смотреть лог синка; синк не состоится |
+| `EVENTS-DAILY-001` | `events.daily.aggregation.sql_failed` | Ошибка SQL при суточной агрегации `tbl_events_daily` (`windowStart=`/`windowEnd=`/`daysBack=` или `at=`) | Смотреть БД; сводка за окно не обновлена, повторный тик идемпотентен (ON CONFLICT) |
+| `EVENTS-DAILY-002` | `events.daily.aggregation.unexpected_failed` | Неожиданная ошибка при суточной агрегации `tbl_events_daily` | Смотреть `cause`; джоб не бросает исключение (Spring не снимает задачу) |
 | `GEOIP-001` | `geoip.failed` | GeoIP-lookup упал | Влияет на статистику по странам |
 | `PLAYWRIGHT-001` | `playwright.browser.failed` | Ошибка браузера (Playwright) | Перезапуск задачи |
 | `AI-001` | `ai.failed` | Ошибка AI-обработки | Смотреть причину; задача уйдёт в ERROR |

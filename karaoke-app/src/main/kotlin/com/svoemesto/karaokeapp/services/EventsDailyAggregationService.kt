@@ -1,7 +1,8 @@
-package com.svoemesto.karaokeweb.services
+package com.svoemesto.karaokeapp.services
 
+import com.svoemesto.karaokeapp.AppLog
 import com.svoemesto.karaokeapp.KaraokeConnection
-import com.svoemesto.karaokeweb.WORKING_DATABASE
+import com.svoemesto.karaokeapp.WORKING_DATABASE
 import org.slf4j.LoggerFactory
 import java.sql.SQLException
 import java.sql.Timestamp
@@ -12,9 +13,14 @@ import java.time.ZoneOffset
 /**
  * Суточная агрегация сырых событий `tbl_events` в сводную `tbl_events_daily` (KARAOKE-490, спека 825).
  *
+ * Живёт в модуле `karaoke-app` (admin-машина): фоновая агрегация открытия из «processing»-контекста
+ * не выносится на прод-тир `karaoke-web`. Сырые `tbl_events` не синхронизируются LOCAL↔SERVER
+ * ([SyncTarget] исключает их), поэтому агрегат читает рабочую БД своего процесса — на admin-машине
+ * LOCAL (`WORKING_DATABASE` = `Connection.local()`).
+ *
  * Таблица-потребитель живёт навсегда и переживает 7-дневное окно сырых событий (FR-001/FR-008):
  * агрегат ДОПОЛНЯЕТ сырьё, retention `tbl_events` не меняется (см.
- * `EventsRetentionScheduler` — DELETE в 03:00 UTC не трогает `tbl_events_daily`).
+ * `EventsRetentionScheduler` в `karaoke-web` — DELETE в 03:00 UTC не трогает `tbl_events_daily`).
  *
  * **День** — UTC-дата `tbl_events.last_update` (решение D-1): и cron джоба (02:30 UTC), и cron
  * очистки (03:00 UTC), и `default now()` колонки живут в UTC. «Завершившийся день» при прогоне
@@ -43,8 +49,8 @@ import java.time.ZoneOffset
  * Пустой день строки не создаёт (D-9): за день без событий в `tbl_events_daily` нет строки,
  * отсутствие строки = 0 для потребителя тренда.
  *
- * @see EventsDailyAggregationScheduler (cron 30 2 * * * *, флаг KARAOKE_WEB_EVENTS_DAILY_ENABLED)
- * @see EventsRetentionScheduler (тот же инвариант «не бросать исключение» — FR-009)
+ * @see EventsDailyAggregationScheduler (cron 30 2 * * * *, флаг KARAOKE_APP_EVENTS_DAILY_ENABLED)
+ * @see EventsDailyProperties (мастер-флаг в модуле karaoke-app)
  * @see deploy/karaoke-db/66_events_daily.sql (схема таблицы)
  */
 class EventsDailyAggregationService(
@@ -86,6 +92,7 @@ class EventsDailyAggregationService(
         if (anonId.isNullOrBlank()) ANON_NONE_KEY else anonId
 
     companion object {
+        const val CATEGORY = "com.svoemesto.karaokeapp.services.EventsDailyAggregationService"
         const val TABLE_NAME = "tbl_events_daily"
         const val SOURCE_TABLE_NAME = "tbl_events"
         const val ALL_EVENT_TYPE = "ALL"
@@ -198,10 +205,22 @@ class EventsDailyAggregationService(
             }
             return true
         } catch (e: SQLException) {
-            log.warn("Ошибка SQL при агрегации tbl_events_daily (окно {}..{}): {}", windowStart, windowEnd, e.message, e)
+            AppLog.warn(
+                category = CATEGORY,
+                code = "EVENTS-DAILY-001",
+                event = "events.daily.aggregation.sql_failed",
+                fields = mapOf("windowStart" to windowStart, "windowEnd" to windowEnd, "daysBack" to daysBack),
+                error = e,
+            )
             return false
         } catch (e: Exception) {
-            log.warn("Неожиданная ошибка при агрегации tbl_events_daily (окно {}..{}): {}", windowStart, windowEnd, e.message, e)
+            AppLog.warn(
+                category = CATEGORY,
+                code = "EVENTS-DAILY-002",
+                event = "events.daily.aggregation.unexpected_failed",
+                fields = mapOf("windowStart" to windowStart, "windowEnd" to windowEnd, "daysBack" to daysBack),
+                error = e,
+            )
             return false
         }
     }

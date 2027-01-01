@@ -51,7 +51,7 @@ related:
 | Термин | Определение | Пример |
 | --- | --- | --- |
 | **tbl_events** | Append-only таблица событий (visitor/bot/registration/play) | новая строка на каждый визит |
-| **tbl_events_daily** | Суточная сводка «день × тип события» (day date, event_type varchar, events int, visitors_human int, visitors_bot int, PK(day, event_type)); строка `event_type='ALL'` — уники за день целиком; живёт навсегда, переживает 7-дневное окно tbl_events (FR-001/FR-008; DDL `deploy/karaoke-db/66_events_daily.sql`, спека 825) | `EventsDailyAggregationService` (karaoke-web, джоб 02:30 UTC, флаг `KARAOKE_WEB_EVENTS_DAILY_ENABLED`) |
+| **tbl_events_daily** | Суточная сводка «день × тип события» (day date, event_type varchar, events int, visitors_human int, visitors_bot int, PK(day, event_type)); строка `event_type='ALL'` — уники за день целиком; живёт навсегда, переживает 7-дневное окно tbl_events (FR-001/FR-008; DDL `deploy/karaoke-db/66_events_daily.sql`, спека 825) | `EventsDailyAggregationService` (karaoke-app, джоб 02:30 UTC, флаг `KARAOKE_APP_EVENTS_DAILY_ENABLED`) |
 | **Visitor** | Уникальный посетитель (по hash cookies/IP) | `Visitor.id=abc123` |
 > **[WARN] Поправка Pass 474: сегментация трафика НЕ реализована.**
 > `BotScore`, `VisitorType` (`REAL_USER`/`GOOD_BOT`/`BAD_BOT`),
@@ -61,7 +61,7 @@ related:
 > воронки — ЗАДУМАННАЯ (намерение зафиксировано в спеке 369 и в
 > `archive/docs/strategy/growth.md`), но не реализованная.
 >
-> Спека 825 (KARAOKE-490, `EventsDailyAggregationService`, karaoke-web)
+> Спека 825 (KARAOKE-490, `EventsDailyAggregationService`, karaoke-app)
 > реализовала БОТ-СЕГМЕНТАЦИЮ СВОДКИ эвристикой user agent
 > (`bot`/`spider`/`crawl`/`render`, регистронезависимо; null/пустой UA →
 > human; ключ `(anon:none)` для null/пустого anon_id; детерминированное
@@ -106,8 +106,8 @@ related:
 - **tbl_events_daily** (новая сущность, спека 825): одна строка = день × тип события
   (`day date`, `event_type varchar(255)`, `events int`, `visitors_human int`, `visitors_bot int`,
   PK(day, event_type)); строка `event_type='ALL'` — уникальные посетители за день целиком.
-  Пишет `EventsDailyAggregationService` (karaoke-web, джоб 02:30 UTC, флаг
-  `KARAOKE_WEB_EVENTS_DAILY_ENABLED`), живёт навсегда, ~6 строк/день (<1 МБ/год, SC-003).
+  Пишет `EventsDailyAggregationService` (karaoke-app, джоб 02:30 UTC, флаг
+  `KARAOKE_APP_EVENTS_DAILY_ENABLED`), живёт навсегда, ~6 строк/день (<1 МБ/год, SC-003).
   Регистрации/премиум НЕ агрегируются (FR-007) — прямой запрос к
   [identity](../identity/domain.md)/[monetization](../monetization/domain.md)-таблицам.
 
@@ -192,7 +192,7 @@ related:
 - [events-daily-aggregation](components/events-daily-aggregation.md) — суточная агрегация сырых
   `tbl_events` → `tbl_events_daily` (FR-001…FR-010): окно 7 дней UTC, эвристика бота по UA
   (FR-005/D-3), ключ `(anon:none)` (D-4), ALL-строка (D-2), идемпотентный upsert (D-5),
-  флаг `KARAOKE_WEB_EVENTS_DAILY_ENABLED`. Новый компонент спеки 825.
+  флаг `KARAOKE_APP_EVENTS_DAILY_ENABLED`. Новый компонент спеки 825.
 - [event-funnel](components/event-funnel.md) — В Karaoke есть **воронка роста** (см. `archive/docs/strategy/growth.md`): **visitor → registration → premium**. Эта…
 
 ## Связанные фичи
@@ -201,7 +201,7 @@ related:
   трафика, baseline-funnel.
 - `825-events-daily-aggregation` — суточная агрегация `tbl_events` → `tbl_events_daily`
   (KARAOKE-490): таблица (deploy/karaoke-db/66_events_daily.sql), джоб 02:30 UTC,
-  флаг `KARAOKE_WEB_EVENTS_DAILY_ENABLED`, 9 тестов (идемпотентность/late-arriving/human-bot/пустой
+  флаг `KARAOKE_APP_EVENTS_DAILY_ENABLED`, 9 тестов (идемпотентность/late-arriving/human-bot/пустой
   день/флаг). Потребитель «тренды» — ОТДЕЛЬНАЯ UI-работа вне скоупа спеки.
 - `176-authors-new-albums-badge` — бейдж использует `haveNewAlbum`
   (stats-like сигнал, не сам stats).
@@ -215,12 +215,12 @@ related:
 - **Модели**: `karaoke-app/.../model/StatBySong.kt`, `WebEvent.kt`.
 - **Сервисы**: `karaoke-app/.../services/StatsCache.kt` (TTL-кеш агрегатов);
   сервиса bot-detection (BotDetectionService.kt) в репозитории нет;
-  `karaoke-web/.../services/EventsDailyAggregationService.kt` — суточная агрегация
+  `karaoke-app/.../services/EventsDailyAggregationService.kt` — суточная агрегация
   `tbl_events` → `tbl_events_daily` (спека 825, KARAOKE-490; эвристика бота по UA —
   единственная реализованная бот-сегментация, см. WARN выше).
 - **Scheduler**: `karaoke-web/.../services/StatsCacheScheduler.kt` (часовой cron + dirty-триггер);
-  `karaoke-web/.../services/EventsDailyAggregationScheduler.kt` — ежедневный джоб 02:30 UTC
-  (флаг `karaoke-web.events.daily-enabled`), пересчёт окна 7 дней upsert'ом.
+  `karaoke-app/.../services/EventsDailyAggregationScheduler.kt` — ежедневный джоб 02:30 UTC
+  (флаг `karaoke-app.events.daily-enabled`), пересчёт окна 7 дней upsert'ом.
 - **БД**: `tbl_settings` (legacy), `tbl_events`.
 - **DDL**: `deploy/karaoke-db/66_events_daily.sql` — `tbl_events_daily` (day date, event_type
   varchar(255), events int, visitors_human int, visitors_bot int, PK(day, event_type);

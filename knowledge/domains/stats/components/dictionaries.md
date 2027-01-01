@@ -49,6 +49,23 @@
 
 **Запрещено**: строковые литералы `"VISIT"`/`"REGISTRATION"`/...
 
+### `EventsDailyAggregationService` — магические коды спеки 825 (`tbl_events_daily`)
+
+Единственное место литералов сводки (FR-005/FR-006, решения D-2/D-3/D-4; реализация —
+[events-daily-aggregation](events-daily-aggregation.md), DDL — `deploy/karaoke-db/66_events_daily.sql`,
+фактические значения event_type — `EventType.dbValue`, `model/EventTypes.kt:15-21`).
+
+| Код | Где | Значение |
+| --- | --- | --- |
+| `ALL` | `tbl_events_daily.event_type` (`ALL_EVENT_TYPE`) | сводная строка «уники за день целиком» (D-2): `visitors_human`/`visitors_bot` за день, `events` = все строки дня |
+| `(anon:none)` | ключ посетителя (`ANON_NONE_KEY`) | null/пустой `anon_id` → один общий ключ за день (D-4; согласовано с ключом дедупликации `anon:none` SamplingFilter) |
+| `bot`, `spider`, `crawl`, `render` | `tbl_events.user_agent` ILIKE 4 признака (`botPatterns`) | эвристика бота FR-005 (D-3): регистронезависимо, null/пустой UA → human; совпадает строкой SQL и Kotlin-функцией `isBotUserAgent` |
+| `ui`, `player`, `engagement`, `callRest`, `clickToLink` (+ фактические `play`, др.) | `tbl_events.event_type` → разрез `tbl_events_daily` | разрез по типам (FR-006): что есть в данных — в сводке; ничего не исключается; регистрации/премиум НЕ агрегируются (FR-007) |
+
+**Запрещено**: хардкод `'ALL'`/`'(anon:none)'`/бот-признаков вне
+`EventsDailyAggregationService` и этого словаря. `VISIT`/`REGISTRATION`/... — в коде
+отсутствуют (Pass 474), реальные значения — `EventType.dbValue` (см. блок `EventType` выше).
+
 ### `BotScore` — пороги
 
 **[WARN] Дублирование с [publishing dictionaries](../../publishing/components/dictionaries.md)**.

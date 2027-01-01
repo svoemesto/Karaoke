@@ -2,13 +2,14 @@
 
 > **Домен**: [processing](../domain.md)
 > **Компонента**: детальный каталог всех `@Scheduled` фоновых
-> задач проекта (12 штук, не считая `StatsCacheScheduler`).
+> задач проекта (13 штук, не считая `StatsCacheScheduler`; 13-я — суточная
+> агрегация `tbl_events` → `tbl_events_daily`, спека 825).
 
 
 ## Ответственность | Responsibility
 
 
-детальный каталог всех `@Scheduled` фоновых задач проекта (12 штук, не считая `StatsCacheScheduler`).
+детальный каталог всех `@Scheduled` фоновых задач проекта (13 штук, не считая `StatsCacheScheduler`; 13-я — суточная агрегация событий).
 
 ## Назначение
 
@@ -23,7 +24,7 @@
 
 **NB**: `AutoOneClickSyncScheduler` описан в
 [two-db-sync.md](two-db-sync.md), `StatsCacheScheduler` — в
-[caching/domain.md](../../caching/domain.md). Здесь — 12 остальных.
+[caching/domain.md](../../caching/domain.md). Здесь — 13 (12 прежних + суточный агрегат, спека 825).
 
 ## Интерфейсы и Контракты | Interfaces and Contracts
 
@@ -41,6 +42,7 @@ API у планировщиков нет.
 | `StemJobPollScheduler` | `pollWaiting()` | `fixedDelay = 45_000L` | `StemJob.loadWaiting(...)` → `takeJob` |
 | `StemJobPollScheduler` | `cleanup()` | `fixedDelay = 5 * 60_000L` | `StemJob.loadPendingCleanup(...)` |
 | `EventsRetentionScheduler` | `cleanup()` | `cron = "0 0 3 * * *"` | `DELETE FROM tbl_events WHERE last_update < ?` |
+| `EventsDailyAggregationScheduler` | `aggregate()` | `cron = "30 2 * * * *"` | `EventsDailyAggregationService.aggregateWindow(...)` — upsert `tbl_events_daily`, окно 7 дней (спека 825; флаг `karaoke-web.events.daily-enabled`) |
 | `ShareLinkSweeper` | `sweep()` | `fixedDelayString = "${karaoke.share.sweep-interval-seconds:60}000"` | `SongShareLinkService` (expired/lease/premium/unavailable) |
 | `SongReleaseAnnouncementScheduler` | `checkOnAir()` | `fixedDelay = 5 * 60_000L` | `SongReleaseAnnouncementService` |
 | `StemJobTempCleanupScheduler` | `cleanup()` | `fixedDelay = 30 * 60_000L` | удаление файлов старше `STALE_HOURS = 2` в `stemjobs.temp-dir` |
@@ -58,6 +60,7 @@ API у планировщиков нет.
 | 6 | `StemJobPollScheduler.pollWaiting()` | karaoke-app | каждые 45s (fixedDelay) | Polling WAITING-StemJob из karaoke-web |
 | 7 | `StemJobPollScheduler.cleanup()` | karaoke-app | каждые 5min (fixedDelay) | Cleanup expired/delete-requested StemJob |
 | 8 | `EventsRetentionScheduler` | karaoke-web | каждый день 03:00 UTC (`0 0 3 * * *`) | Удаление старых `tbl_events` |
+| 13 | `EventsDailyAggregationScheduler` | karaoke-web | каждый день 02:30 UTC (`30 2 * * * *`) | Агрегация окна 7 завершившихся дней `tbl_events` → `tbl_events_daily` (upsert ON CONFLICT, эвристика бота по UA, `(anon:none)`; флаг `KARAOKE_WEB_EVENTS_DAILY_ENABLED`; 02:30 < 03:00 очистки — FR-002) |
 | 9 | `ShareLinkSweeper` | karaoke-web | каждые 60s (default, configurable) | Sweep expired share-ссылок |
 | 10 | `SongReleaseAnnouncementScheduler` | karaoke-web | каждые 5min (fixedDelay) | Анонсы релизов песен |
 | 11 | `StemJobTempCleanupScheduler` | karaoke-web | каждые 30min (fixedDelay) | Очистка temp-файлов загрузок StemJob |
@@ -385,6 +388,7 @@ Environment). Решение — паттерн `fixedDelay` (хардкод) + 
 | Scheduler | Что дёргает |
 |---|---|
 | `EventsRetentionScheduler` | `WORKING_DATABASE`, `KaraokeProperties.eventsRetentionDays` — `DELETE FROM tbl_events` |
+| `EventsDailyAggregationScheduler` | `WORKING_DATABASE`, `KaraokeProperties.eventsDailyEnabled` (флаг no-op), `EventsDailyAggregationService` (upsert `tbl_events_daily`, окно 7 дней, 02:30 UTC до очистки 03:00) |
 | `ShareLinkSweeper` | `SongShareLinkService`, `WebShareProperties`, `KaraokeStorageService`, `StorageApiClient`, `WORKING_DATABASE` |
 | `SongReleaseAnnouncementScheduler` | `SongReleaseAnnouncementService`, `KaraokeStorageService`, `StorageApiClient` |
 | `StemJobTempCleanupScheduler` | локальная ФС `stemjobs.temp-dir` |
@@ -446,6 +450,7 @@ Environment). Решение — паттерн `fixedDelay` (хардкод) + 
 | `VkIdTokenRefreshScheduler` | `karaoke-app/.../services/VkIdTokenRefreshScheduler.kt` |
 | `StemJobPollScheduler` | `karaoke-app/.../StemJobPollScheduler.kt` |
 | `EventsRetentionScheduler` | `karaoke-web/.../services/EventsRetentionScheduler.kt` |
+| `EventsDailyAggregationScheduler` | `karaoke-web/.../services/EventsDailyAggregationScheduler.kt` (02:30 UTC; флаг `karaoke-web.events.daily-enabled`) |
 | `ShareLinkSweeper` | `karaoke-web/.../services/ShareLinkSweeper.kt` |
 | `SongReleaseAnnouncementScheduler` | `karaoke-web/.../services/SongReleaseAnnouncementScheduler.kt` |
 | `StemJobTempCleanupScheduler` | `karaoke-web/.../services/StemJobTempCleanupScheduler.kt` |

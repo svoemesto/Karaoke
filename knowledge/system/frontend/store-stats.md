@@ -102,6 +102,14 @@ event-ам).
 
 ## Связь
 
+- **Потребитель сводки (будущий, НЕ этой спеки)**: вкладка «тренды» StatsView — чтение
+  `tbl_events_daily` за 12+ месяцев (SC-001): day-диапазон `WHERE day BETWEEN ? AND ? ORDER BY day`
+  (индекс `tbl_events_daily_day_index`, DDL 66_events_daily.sql). Реализация вкладки —
+  отдельная UI-работа (спека 825 фиксирует только таблицу+джоб+флаг+тесты+knowledge;
+  клиентская сторона store (Vuex `statsDays`, поколение запросов `statsRequestGuard`) готова
+  к новому endpoint'у без изменений контракта загрузки вкладок (15s timeout, allSettled)).
+- **Stats** ([stats domain](../../domains/stats/domain.md)) — backend.
+
 ## Поколение запросов и инвалидация TTL-кеша вкладок (пакет PKG-S2-18)
 
 Аудит #336 (BR-459, BR-460, BR-487) закрыл класс «неверные цифры под новой меткой».

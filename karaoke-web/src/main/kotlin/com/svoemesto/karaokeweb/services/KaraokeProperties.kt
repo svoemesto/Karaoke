@@ -18,6 +18,8 @@ import org.springframework.context.annotation.Configuration
  *  - `KARAOKE_WEB_EVENTS_SAMPLING_ADMIN` (int, default `1`) — 1 из N для admin (1 = всё пишем).
  *  - `KARAOKE_WEB_EVENTS_DEDUP_TTL_SECONDS` (long, default `30`) — TTL для DedupCache.
  *  - `KARAOKE_WEB_EVENTS_RETENTION_DAYS` (long, default `7`) — retention для tbl_events.
+ *  - `KARAOKE_WEB_EVENTS_DAILY_ENABLED` (bool, default `true`) — мастер-флаг суточной агрегации
+ *    `tbl_events` → `tbl_events_daily` (джоб `EventsDailyAggregationScheduler`, спека 825/KARAOKE-490).
  *  - `KARAOKE_WEB_DEBUG_DB_ENABLED` (bool, default `false`) — мастер-флаг для `/api/public/debug/db`.
  *  - `KARAOKE_WEB_DEBUG_DB_ALLOWED_IPS` (string, default `""`) — comma-separated CIDR/IPv4 allowlist.
  *  - `KARAOKE_WEB_RATE_LIMIT_SONG_PICTURE_PER_MINUTE` (int, default `60`) — для `/api/public/song-picture/{id}`.
@@ -54,6 +56,10 @@ class KaraokeProperties {
     @Suppress("ktlint:standard:backing-property-naming")
     private val eventsRetentionDaysInternal: Long = 7L
 
+    @Value("\${karaoke-web.events.daily-enabled:true}")
+    @Suppress("ktlint:standard:backing-property-naming")
+    private val eventsDailyEnabledInternal: Boolean = true
+
     @Value("\${karaoke-web.debug-db.enabled:false}")
     @Suppress("ktlint:standard:backing-property-naming")
     private val debugDbEnabledInternal: Boolean = false
@@ -86,6 +92,10 @@ class KaraokeProperties {
     /** Retention period для [EventsRetentionScheduler] в днях. */
     val eventsRetentionDays: Long
         get() = eventsRetentionDaysInternal.coerceAtLeast(1L)
+
+    /** Включена ли суточная агрегация `tbl_events` → `tbl_events_daily` ([EventsDailyAggregationScheduler]). */
+    val eventsDailyEnabled: Boolean
+        get() = eventsDailyEnabledInternal
 
     /** Включён ли debug endpoint (FR-013). Master-flag, см. также [debugDbAllowedIps]. */
     val debugDbEnabled: Boolean
